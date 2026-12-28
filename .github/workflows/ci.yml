@@ -2,36 +2,19 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [dev, master, main]
   pull_request:
-    branches: [ main, master ]
+
+permissions:
+  contents: read
 
 jobs:
-  smoke-test:
+  smoke:
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
+    container: archlinux:latest
     steps:
-      - name: Install Git (required for checkout)
-        run: pacman -Sy --noconfirm git
-
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --noconfirm jq lua shellcheck luarocks gcc make sudo python
-          luarocks install luacheck
-
-      - name: Run smoke tests
+      - name: Install test tools
+        run: pacman -Syu --noconfirm --needed git jq lua python shellcheck
+      - uses: actions/checkout@v4
+      - name: Check the checkout in a temporary configuration
         run: bash scripts/test.sh
-
-      - name: Create non-root user for installation
-        run: |
-          useradd -m -G wheel builder
-          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
-          chown -R builder:builder .
-
-      - name: Run install.sh (Integration Test)
-        run: su builder -c "bash scripts/install.sh"

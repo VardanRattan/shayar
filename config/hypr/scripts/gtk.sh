@@ -38,13 +38,10 @@ done < "$config"
 source "$HOME/.config/shayar/settings/shayar.conf" 2>/dev/null || true
 terminal="${TERMINAL:-kitty}"
 
-# Validate or fallback theme if specified theme is not installed
-if [ ! -d "/usr/share/themes/$gtk_theme" ] && [ ! -d "$HOME/.themes/$gtk_theme" ]; then
-    if [ -d "/usr/share/themes/adw-gtk3-dark" ] || [ -d "$HOME/.themes/adw-gtk3-dark" ]; then
-        gtk_theme="adw-gtk3-dark"
-    elif [ -d "/usr/share/themes/Arc-Dark" ] || [ -d "$HOME/.themes/Arc-Dark" ]; then
-        gtk_theme="Arc-Dark"
-    fi
+# Match GTK's user and system theme search paths.
+if [[ ! -d "/usr/share/themes/$gtk_theme" && ! -d "$HOME/.themes/$gtk_theme" &&
+      ! -d "${XDG_DATA_HOME:-$HOME/.local/share}/themes/$gtk_theme" ]]; then
+    gtk_theme="Adwaita-dark"
 fi
 
 if [[ "$prefer_dark_theme" == "0" || "$prefer_dark_theme" == "false" ]]; then

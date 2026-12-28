@@ -57,11 +57,15 @@ is_on_battery() {
 
 set_gpu_power_limit() {
     local watts="$1"
-    if command -v systemctl >/dev/null 2>&1; then
-        sudo systemctl enable --now nvidia-powerd.service >/dev/null 2>&1 || true
-    fi
-    if command -v nvidia-smi >/dev/null 2>&1; then
-        sudo nvidia-smi -pl "$watts" >/dev/null 2>&1 || true
+    # Only attempt privileged GPU operations if passwordless sudo is available.
+    # Non-interactive sudo without NOPASSWD causes PAM authentication failures that trigger pam_faillock (10-minute lockout).
+    if sudo -n true 2>/dev/null; then
+        if command -v systemctl >/dev/null 2>&1; then
+            sudo systemctl enable --now nvidia-powerd.service >/dev/null 2>&1 || true
+        fi
+        if command -v nvidia-smi >/dev/null 2>&1; then
+            sudo nvidia-smi -pl "$watts" >/dev/null 2>&1 || true
+        fi
     fi
 }
 

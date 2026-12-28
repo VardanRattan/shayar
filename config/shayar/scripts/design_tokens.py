@@ -2,7 +2,6 @@
 import os
 import sys
 import json
-import re
 
 def get_env_or_default(key, default):
     return os.environ.get(key, default)
@@ -50,25 +49,6 @@ def generate_lua(tokens, out_dir):
     emit(tokens)
     with open(out_path, "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"Generated: {out_path}")
-
-def generate_rasi(flat_tokens, out_dir):
-    out_path = os.path.join(out_dir, "design-tokens.rasi")
-    with open(out_path, "w") as f:
-        f.write("/* Generated from design-tokens.json -- DO NOT EDIT */\n* {\n")
-        for k, v in flat_tokens.items():
-            val = str(v)
-            # Match rofi formatting logic
-            is_num_or_color = (
-                re.match(r"^[0-9.-]+(px|em|%)?$", val) or
-                re.match(r"^#[0-9a-fA-F]+$", val) or
-                re.match(r"^[0-9.]+$", val)
-            )
-            if k.startswith("typography") or not is_num_or_color:
-                f.write(f'    dt-{k}: "{val}";\n')
-            else:
-                f.write(f"    dt-{k}: {val};\n")
-        f.write("}\n")
     print(f"Generated: {out_path}")
 
 def generate_hyprlock_conf(flat_tokens, out_dir):
@@ -187,23 +167,11 @@ def generate_gtk_ini(tokens, out_dir, config_home=None):
     out_path = os.path.join(out_dir, "design-tokens-gtk.ini")
     typo = tokens.get("typography", {})
     ui_font = f"{typo.get('ui_family', 'Geist')} {typo.get('ui_size', 11)}"
-    icon_theme = typo.get("icon_theme", "Tela-circle-dracula")
+    icon_theme = typo.get("icon_theme", "breeze-dark")
     cursor_theme = typo.get("cursor_theme", "Bibata-Modern-Ice")
     cursor_size = typo.get("cursor_size", 24)
     
-    # Auto-detect best dark theme
-    home = os.environ.get("HOME", "")
-    theme_name = "Arc-Dark"
-    candidates = [
-        os.path.join(home, ".themes", "adw-gtk3-dark"),
-        "/usr/share/themes/adw-gtk3-dark",
-        os.path.join(home, ".themes", "Arc-Dark"),
-        "/usr/share/themes/Arc-Dark",
-    ]
-    for c in candidates:
-        if os.path.isdir(c):
-            theme_name = os.path.basename(c)
-            break
+    theme_name = typo.get("gtk_theme", "adw-gtk3-dark")
 
     content = f"""# Generated from design-tokens.json -- DO NOT EDIT
 [Settings]
@@ -249,14 +217,13 @@ def main():
     
     generate_css(flat_tokens, out_dir)
     generate_lua(tokens, out_dir)
-    generate_rasi(flat_tokens, out_dir)
     generate_hyprlock_conf(flat_tokens, out_dir)
     generate_kitty_conf(tokens, out_dir)
     generate_env(tokens, out_dir)
     generate_shayar_json(tokens, out_dir)
     generate_quickshell_tokens(tokens, out_dir)
     generate_fastfetch(tokens, out_dir)
-    generate_gtk_ini(tokens, out_dir, config_home)
+    generate_gtk_ini(tokens, out_dir, None if "--verify" in sys.argv else config_home)
 
 if __name__ == "__main__":
     main()

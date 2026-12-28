@@ -33,48 +33,54 @@ options=(
 )
 
 entries=$(printf "%s\n" "${options[@]}")
+if ! command -v fuzzel >/dev/null 2>&1; then
+    notify-send -t 2500 -a "Display Switcher" "No External Display" "fuzzel not available" || true
+    exit 0
+fi
 chosen=$(echo -e "$entries" | fuzzel --dmenu -p "Display ($external) > ")
 
-[ -z "$chosen" ] && exit 0
+if [ -z "$chosen" ]; then
+    exit 0
+fi
 
 case "$chosen" in
     *"Pull All"*)
-        ~/.config/hypr/scripts/pull-all.sh
+        ~/.config/hypr/scripts/pull-all.sh || true
         ;;
     *"Mirror"*)
-        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })"
-        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = 'auto', scale = 1, disabled = false, mirror = '$internal' })"
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })"
-        notify-send -t 2000 -a "Display Switcher" "Mirror Mode" "$external is mirroring $internal"
+        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })" || true
+        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = 'auto-right', scale = 1, disabled = false, mirror = '$internal' })" || true
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })" >/dev/null 2>&1 || true
+        notify-send -t 2000 -a "Display Switcher" "Mirror Mode" "$external is mirroring $internal" || true
         ;;
     *"Extend (Right)"*)
-        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })"
-        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = 'auto-right', scale = 1, disabled = false, mirror = '' })"
+        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })" || true
+        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = 'auto-right', scale = 1, disabled = false, mirror = '' })" || true
         # Park external on workspace 99 so workspaces 1-10 are not held hostage
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$external' })"
-        hyprctl dispatch "hl.dsp.focus({ workspace = 99 })"
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })"
-        notify-send -t 2000 -a "Display Switcher" "Extend (Right)" "$external placed to the right"
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$external' })" >/dev/null 2>&1 || true
+        hyprctl dispatch "hl.dsp.focus({ workspace = 99 })" >/dev/null 2>&1 || true
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })" >/dev/null 2>&1 || true
+        notify-send -t 2000 -a "Display Switcher" "Extend (Right)" "$external placed to the right" || true
         ;;
     *"Extend (Left)"*)
-        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })"
-        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = 'auto-right', scale = 1, disabled = false, mirror = '' })"
+        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })" || true
+        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = 'auto-right', scale = 1, disabled = false, mirror = '' })" || true
         # Park external on workspace 99 so workspaces 1-10 are not held hostage
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$external' })"
-        hyprctl dispatch "hl.dsp.focus({ workspace = 99 })"
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })"
-        notify-send -t 2000 -a "Display Switcher" "Extend (Left)" "$external placed to the left"
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$external' })" >/dev/null 2>&1 || true
+        hyprctl dispatch "hl.dsp.focus({ workspace = 99 })" >/dev/null 2>&1 || true
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })" >/dev/null 2>&1 || true
+        notify-send -t 2000 -a "Display Switcher" "Extend (Left)" "$external placed to the left" || true
         ;;
     *"Laptop Only"*)
-        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })"
-        hyprctl eval "hl.monitor({ output = '$external', disabled = true })"
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })"
-        notify-send -t 2000 -a "Display Switcher" "Laptop Only" "$external disabled"
+        hyprctl eval "hl.monitor({ output = '$internal', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })" || true
+        hyprctl eval "hl.monitor({ output = '$external', disabled = true })" || true
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })" >/dev/null 2>&1 || true
+        notify-send -t 2000 -a "Display Switcher" "Laptop Only" "$external disabled" || true
         ;;
     *"External Only"*)
-        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })"
-        hyprctl eval "hl.monitor({ output = '$internal', disabled = true })"
-        hyprctl dispatch "hl.dsp.focus({ monitor = '$external' })"
-        notify-send -t 2000 -a "Display Switcher" "External Only" "$internal disabled"
+        hyprctl eval "hl.monitor({ output = '$external', mode = 'preferred', position = '0x0', scale = 1, disabled = false, mirror = '' })" || true
+        hyprctl eval "hl.monitor({ output = '$internal', disabled = true })" || true
+        hyprctl dispatch "hl.dsp.focus({ monitor = '$external' })" >/dev/null 2>&1 || true
+        notify-send -t 2000 -a "Display Switcher" "External Only" "$internal disabled" || true
         ;;
 esac

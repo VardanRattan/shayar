@@ -17,7 +17,6 @@ source "$HOME/.config/shayar/settings/shayar.conf" 2>/dev/null || true
 DEFAULT_WALLPAPER="${WALLPAPER_FOLDER:-$HOME/.config/shayar/wallpapers}/default.png"
 BLURRED_WALLPAPER="$CACHE_FOLDER/blurred_wallpaper.png"
 SQUARE_WALLPAPER="$CACHE_FOLDER/square_wallpaper.png"
-RASI_FILE="$CACHE_FOLDER/current_wallpaper.rasi"
 [ -f "$HOME/.config/shayar/library.sh" ] && source "$HOME/.config/shayar/library.sh" || true
 
 # ============================================================
@@ -62,7 +61,7 @@ send_notification() {
 wait_for_awww() {
     local max=300 count=0
     until awww query >/dev/null 2>&1; do
-        (( count++ ))
+        (( ++count ))
         if (( count >= max )); then
             error "awww-daemon did not start within 30s"
             exit 1
@@ -83,7 +82,7 @@ set_wallpaper() {
     info "Setting wallpaper: $IMAGE_PATH${MONITOR_OUTPUT:+ on monitor $MONITOR_OUTPUT}"
     local max=30 count=0
     until awww img "$IMAGE_PATH" ${MONITOR_OUTPUT:+-o $MONITOR_OUTPUT} "${awww_crop_gravity_args[@]}" --transition-type "${WALLPAPER_TRANSITION:-simple}" 2>/dev/null; do
-        (( count++ ))
+        (( ++count ))
         if (( count >= max )); then
             error "Failed to set wallpaper after ${max}s (no valid outputs)"
             return 1
@@ -93,6 +92,10 @@ set_wallpaper() {
 }
 
 run_matugen() {
+    if "$HOME/.config/shayar/bin/shayar" --shayar-active; then
+        "$HOME/.config/shayar/bin/shayar-scheme" refresh || warn "Shayar palette refresh failed"
+        return 0
+    fi
     local bin="matugen"
     [ -f "$HOME/.cargo/bin/matugen" ] && bin="$HOME/.cargo/bin/matugen"
     [ -f "$HOME/.local/bin/matugen" ] && bin="$HOME/.local/bin/matugen"
@@ -109,8 +112,8 @@ run_matugen() {
 }
 
 reload_quickshell() {
-    # Caelestia shell watches scheme.json and path.txt automatically via FileView
-    info "Caelestia state updated"
+    # Shayar watches scheme.json and path.txt automatically via FileView
+    info "Shell state updated"
 }
 
 
@@ -124,9 +127,9 @@ reload_sddm() {
 
 generate_image_variants() {
     local blur="${BLUR:-50x30}"
-    local generated=false
 
     # Single-pass in-RAM decode using Python/PIL if available (fastest, ~1.2s vs ~3.5s)
+    local generated=false
     if command -v python3 >/dev/null 2>&1 && python3 -c "import PIL" >/dev/null 2>&1; then
         if python3 -c "
 import sys
@@ -174,16 +177,11 @@ except Exception:
 
             magick "$IMAGE_PATH" -gravity Center -extent 1:1 -scale 500x500 "$SQUARE_WALLPAPER"
             info "Square wallpaper created"
-            generated=true
         else
             warn "Neither Python/PIL nor ImageMagick available, skipping image variants"
         fi
     fi
 
-    if [ "$generated" = true ]; then
-        echo "* { current-image: url(\"$BLURRED_WALLPAPER\", height); }" > "$RASI_FILE"
-        info "Rasi file updated"
-    fi
     reload_sddm
 }
 
@@ -201,7 +199,7 @@ while [[ $# -gt 0 ]]; do
         --effect)
             EFFECT="$2"; shift 2 ;;
         --random)
-            if [[ -n "$2" && "$2" != -* ]]; then
+            if [[ -n "${2:-}" && "$2" != -* ]]; then
                 RANDOM_FOLDER="$2"; shift 2
             else
                 RAW_FOLDER="${WALLPAPER_FOLDER:-$HOME/.config/shayar/wallpapers}"
@@ -213,7 +211,7 @@ while [[ $# -gt 0 ]]; do
                 error "Directory does not exist -> $RANDOM_FOLDER"; exit 1
             fi
             IMAGE_PATH=$(find "$RANDOM_FOLDER" -maxdepth 1 -type f \
-                \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) -print0 | shuf -z -n 1 | tr -d '\0')
+                \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) -print0 | shuf -z -n 1 | tr -d '\0')
             [[ -z "$IMAGE_PATH" ]] && { error "No valid images found in -> $RANDOM_FOLDER"; exit 1; }
             info "Random wallpaper selected: $IMAGE_PATH" ;;
         --notifications)
@@ -257,15 +255,15 @@ fi
 
 mkdir -p "$CACHE_FOLDER"
 echo "$IMAGE_PATH" > "$CACHE_FILE"
-mkdir -p "${HOME}/.local/state/caelestia/wallpaper"
-echo "$IMAGE_PATH" > "${HOME}/.local/state/caelestia/wallpaper/path.txt"
+mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper"
+echo "$IMAGE_PATH" > "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt"
 info "Cache updated: $IMAGE_PATH"
 
 
 # ============================================================
 # Main
 # ============================================================
-wait_for_awww
+if [[ $SKIP_WALLPAPER != true ]]; then wait_for_awww; fi
 set_wallpaper
 run_extensions "wallpaper-change"
 if [ "$SKIP_THEMING" = true ]; then

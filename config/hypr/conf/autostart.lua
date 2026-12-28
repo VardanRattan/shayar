@@ -5,7 +5,7 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
     hl.exec_cmd("systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal")
     hl.exec_cmd("awww-daemon")
-    hl.exec_cmd("pgrep -x qs >/dev/null || caelestia shell -d")
+    hl.exec_cmd("pgrep -x qs >/dev/null || ~/.config/shayar/bin/shayar shell -d")
     hl.exec_cmd("hyprctl setcursor " .. dt.typography.cursor_theme .. " " .. tostring(dt.typography.cursor_size))
 
     -- Dynamic scaling propagation for HiDPI screens (async)

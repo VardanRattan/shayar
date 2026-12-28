@@ -1,6 +1,7 @@
 -- Configuration
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 local HOME = os.getenv("HOME")
+local laptop = "eDP-1"
 
 -- Applications
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(HOME .. "/.config/shayar/settings/terminal.sh"), { description = "Open the terminal" })
@@ -36,17 +37,24 @@ hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("qs -c caelestia ipc call nexus open"
 hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("shayar-screenshot"), { description = "Take a screenshot" })
 hl.bind("PRINT", hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | GTK_THEME=Adwaita:dark swappy -f -"), { description = "Take an interactive screenshot with Swappy" })
 hl.bind("SUPER + SUPER_L", hl.dsp.global("caelestia:launcher"), { release = true, description = "Toggle application launcher" })
-hl.bind(mainMod .. " + CTRL + RETURN", hl.dsp.global("caelestia:launcher"), { description = "Open application launcher" })
 hl.bind(mainMod .. " + CTRL + K", hl.dsp.exec_cmd(HOME .. "/.config/hypr/scripts/keybindings.sh"), { description = "Show keybindings" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(HOME .. "/.config/shayar/scripts/shayar-cliphist"), { description = "Open clipboard manager" })
 
--- Caelestia Drawers & Controls
+-- Shell drawers and controls
 hl.bind(mainMod .. " + CTRL + L", hl.dsp.global("caelestia:session"), { description = "Open session/power menu" })
 hl.bind(mainMod .. " + CTRL + W", hl.dsp.exec_cmd(HOME .. "/.config/shayar/bin/shayar-wallpaper"), { description = "Open wallpaper selector" })
 hl.bind(mainMod .. " + CTRL + N", hl.dsp.global("caelestia:utilities"), { description = "Network & utilities drawer" })
 hl.bind(mainMod .. " + CTRL + B", hl.dsp.global("caelestia:utilities"), { description = "Bluetooth & utilities drawer" })
 hl.bind(mainMod .. " + CTRL + D", hl.dsp.global("caelestia:dashboard"), { description = "Dashboard drawer" })
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.global("caelestia:lock"), { description = "Lock Screen" })
+
+-- Displays & Multi-Monitor Management
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(HOME .. "/.config/hypr/scripts/display-switch.sh"), { description = "Display Switcher Menu" })
+hl.bind(mainMod .. " + BackSpace", hl.dsp.exec_cmd(HOME .. "/.config/hypr/scripts/escape-monitor.sh"), { description = "Escape to laptop screen" })
+hl.bind(mainMod .. " + SHIFT + BackSpace", hl.dsp.workspace.move({ monitor = laptop }), { description = "Pull workspace to laptop screen" })
+hl.bind(mainMod .. " + CTRL + BackSpace", hl.dsp.exec_cmd(HOME .. "/.config/hypr/scripts/pull-all.sh"), { description = "Pull ALL windows and workspaces to laptop" })
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(HOME .. "/.config/hypr/scripts/pull-all.sh"), { description = "Pull ALL windows and workspaces to laptop" })
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd(HOME .. "/.config/shayar/scripts/shayar-scale-sync"), { description = "Reset monitor scale to 100%" })
 
 
 -- Scratchpad

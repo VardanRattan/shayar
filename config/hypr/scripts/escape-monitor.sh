@@ -20,4 +20,4 @@ hyprctl eval "hl.monitor({ output = '$internal', disabled = false })" >/dev/null
 # Focus internal monitor
 hyprctl dispatch "hl.dsp.focus({ monitor = '$internal' })" >/dev/null 2>&1 || true
 
-notify-send -t 1500 -a "Hyprland" "Display Focus" "Focused laptop screen ($internal)"
+notify-send -t 1500 -a "Hyprland" "Display Focus" "Focused laptop screen ($internal)" || true

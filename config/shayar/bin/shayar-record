@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Manage one GPU Screen Recorder session per Wayland display."""
+import argparse
+from datetime import datetime
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+
+def capture_target(region):
+    monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"], timeout=5))
+    if not region:
+        active = next((m for m in monitors if m["focused"]), None)
+        if not active:
+            raise ValueError("No focused output")
+        return ["-w", active["name"], "-f", str(max(1, round(active["refreshRate"])))]
+
+    area = subprocess.check_output(["slurp", "-f", "%wx%h+%x+%y"], text=True).strip()
+    match = re.fullmatch(r"([1-9]\d*)x([1-9]\d*)\+(-?\d+)\+(-?\d+)", area)
+    if not match:
+        raise ValueError("Invalid capture region")
+    width, height, x, y = map(int, match.groups())
+    rates = []
+    for m in monitors:
+        w, h = m["width"], m["height"]
+        if m.get("transform", 0) % 2:
+            w, h = h, w
+        scale = m.get("scale", 1)
+        if (x < m["x"] + w / scale and x + width > m["x"] and
+                y < m["y"] + h / scale and y + height > m["y"]):
+            rates.append(round(m["refreshRate"]))
+    if not rates:
+        raise ValueError("Region outside all outputs")
+    return ["-w", "region", "-region", area, "-f", str(max(1, *rates))]
+
+
+def running(ctl):
+    return subprocess.run([*ctl, "status"], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, timeout=2).returncode == 0
+
+
+def start(args, ctl):
+    if not shutil.which("gpu-screen-recorder"):
+        raise ValueError("Install gpu-screen-recorder with gsr-cli to record")
+    if running(ctl):
+        raise ValueError("Already recording on this display")
+    options = capture_target(args.region)
+    if args.sound:
+        options += ["-a", "default_output"]
+    directory = Path(os.environ.get("CAELESTIA_RECORDINGS_DIR",
+                     Path(os.environ.get("XDG_VIDEOS_DIR", Path.home() / "Videos")) / "Recordings"))
+    directory.mkdir(parents=True, exist_ok=True)
+    output = directory / datetime.now().strftime("recording_%Y%m%d_%H-%M-%S_%f.mp4")
+    if output.exists() or output.is_symlink():
+        raise ValueError("Recording path already exists")
+    proc = subprocess.Popen(["gpu-screen-recorder", *options, "-ipc", ctl[-1], "-o", str(output)],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                raise ValueError(f"Recorder exited during startup ({proc.returncode})")
+            if Path(ctl[-1]).is_socket() and running(ctl):
+                print(output)
+                return
+            time.sleep(0.1)
+        raise ValueError("Recorder did not open its control socket")
+    except BaseException:
+        # Never leave a newly started, uncontrollable capture in the background.
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    begin = sub.add_parser("start")
+    begin.add_argument("-s", "--sound", action="store_true")
+    begin.add_argument("-r", "--region", action="store_true")
+    for action in ("stop", "pause", "resume", "status"):
+        sub.add_parser(action)
+    args = parser.parse_args()
+    display = Path(os.environ["WAYLAND_DISPLAY"]).name
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    if not display or not runtime.is_absolute() or not runtime.is_dir():
+        raise ValueError("A Wayland session is required")
+    base = runtime / f"shayar-record-{display}"
+    ctl = ["gsr-cli", "-ipc", str(base) + ".sock"]
+    if args.action == "status":
+        return 0 if Path(ctl[-1]).is_socket() and running(ctl) else 1
+    with open(str(base) + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.action == "start":
+            start(args, ctl)
+        else:
+            cmd = ["stop"] if args.action == "stop" else ["set-paused", str(args.action == "pause").lower()]
+            subprocess.run([*ctl, *cmd], check=True, timeout=30)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"shayar-record: {error}")

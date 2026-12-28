@@ -1,7 +1,1 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-if command -v qs >/dev/null 2>&1; then
-    qs -c caelestia ipc call drawers toggle utilities 2>/dev/null || caelestia shell -d
-fi
-
+shayar-net-toggle

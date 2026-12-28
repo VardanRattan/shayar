@@ -37,6 +37,10 @@
     "nexus": {
         "networkRescanInterval": 60000
     },
+    "notifs": {
+        "defaultExpireTimeout": 6000,
+        "expire": true
+    },
     "paths": {
         "wallpaperDir": "~/.config/shayar/wallpapers"
     },
@@ -47,8 +51,7 @@
     "session": {
         "commands": {
             "hibernate": [
-                "shayar-power",
-                "-h"
+                "hibernate"
             ],
             "logout": [
                 "shayar-power",

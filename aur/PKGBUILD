@@ -1,11 +1,16 @@
 pkgname=shayar-dotfiles-git
 pkgver=1.1.0
-pkgrel=1
+pkgrel=6
 pkgdesc="A unified Hyprland desktop shell and Material You design system"
 arch=('any')
 url="https://github.com/VardanRattan/shayar"
 license=('GPL3')
-depends=('hyprland' 'caelestia-shell' 'caelestia-cli' 'kitty' 'fuzzel' 'jq' 'matugen' 'awww-daemon')
+depends=('hyprland' 'shayar-shell-git' 'cliphist' 'wl-clipboard' 'hypridle' 'imagemagick'
+         'kitty' 'fuzzel' 'fzf' 'grim' 'jq' 'matugen' 'awww' 'python' 'util-linux' 'libnotify' 'playerctl' 'adw-gtk-theme' 'breeze-icons')
+optdepends=('caelestia-shell: optional packaged overlay for rollback'
+            'adwaita-cursors: fallback for the stock Arch cursor index'
+            'gpu-screen-recorder: recording support with gsr-cli'
+            'slurp: select a recording region')
 makedepends=('git')
 provides=('shayar-dotfiles')
 conflicts=('shayar-dotfiles')
@@ -19,22 +24,27 @@ pkgver() {
 
 package() {
   cd "$srcdir/shayar"
-  
-  # Install dotfiles to /usr/share/shayar
-  install -d "$pkgdir/usr/share/shayar"
-  cp -a . "$pkgdir/usr/share/shayar/"
-  
-  # Provide an executable to bootstrap the dotfiles in user home
-  install -d "$pkgdir/usr/bin"
+
+  # Install runtime files only. Never ship checkout metadata or local audits.
+  install -d "$pkgdir/usr/share/shayar" "$pkgdir/usr/bin"
+  # Preserve the shared QML targets used by packaged recovery links.
+  git archive --format=tar HEAD config version LICENSE scripts/link.sh scripts/unlink.sh \
+    shell/daemons/BatteryMonitor.qml shell/modules/nexus/pages/AboutPage.qml \
+    shell/modules/lock/{Fetch,NotifDock,NotifGroup}.qml |
+    bsdtar -xf - -C "$pkgdir/usr/share/shayar"
+  test -x "$pkgdir/usr/share/shayar/scripts/link.sh" || return 1
   cat << 'EOF' > "$pkgdir/usr/bin/shayar-install"
 #!/usr/bin/env bash
 set -euo pipefail
-echo "Installing Shayar to ~/.config/shayar..."
-mkdir -p ~/.config
-cp -r /usr/share/shayar ~/.config/shayar
-cd ~/.config/shayar
-./scripts/link.sh
-echo "Shayar installed successfully!"
+# The source tree must live outside the ~/.config paths managed by link.sh.
+root="${XDG_DATA_HOME:-$HOME/.local/share}/shayar/dotfiles"
+if [[ -e $root || -L $root ]]; then
+    echo "Existing dotfiles preserved at $root. Review updates under /usr/share/shayar." >&2
+    exit 1
+fi
+mkdir -p "${root%/*}"
+cp -a /usr/share/shayar "$root"
+exec bash "$root/scripts/link.sh" --standalone /usr/lib/shayar-shell
 EOF
   chmod +x "$pkgdir/usr/bin/shayar-install"
 }

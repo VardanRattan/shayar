@@ -21,11 +21,11 @@ A clear and concise description of what you expected to happen.
 **Desktop (please complete the following information):**
  - OS/Distro: [e.g. Arch Linux, Fedora 40]
  - Installation Method: [e.g. install.sh, manual]
- - Hyprland Version: [e.g. 0.41.0]
+ - Hyprland Version: [e.g. 0.57.2]
  - Shayar Version: [e.g. v2.12.4]
 
 **Logs/Output (if applicable):**
-If a script is crashing, please run it with `bash -x <script_name>` and paste the output here.
+Include the failing command and relevant error lines. Redact personal paths, tokens, network details and clipboard contents. State whether you use the standalone fork or the packaged overlay.
 
 **Additional context**
 Add any other context about the problem here.

@@ -1,38 +1,16 @@
-# Layered config (overrides)
+# Hyprland overrides
 
-Shayar supports user customization **without editing tracked repo files**, so a
-`git pull` never produces a merge conflict on the things you actually tweak.
+Shayar links whole config directories to the checkout. For keybindings and other Lua variants, use `~/.config/overrides/` to keep personal changes outside Git.
 
-## How it works
-
-The code reads a user override from `~/.config/overrides/<path>` *before* the
-shipped file. If the override exists it wins; otherwise the shipped file is
-used. This is implemented in code (not via filesystem symlinks) because
-`scripts/link.sh` symlinks whole top-level config dirs into `~/.config`, so a
-naive symlink-override would write *into the repo*.
-
-### Files that support overrides
-
-| File | Where the override is read |
-|---|---|
-| `hypr/conf/keybindings/default.lua` | `config/hypr/functions.lua` `load_variant` (covers all `conf/*/default.lua` variant subfiles: windows, layouts, monitors, decorations, animations, workspaces) |
-
-Any file under `~/.config/overrides/hypr/conf/<name>/<file>.lua` is picked up
-automatically on the next Hyprland reload.
-
-### Scaffolding
+Copy the shipped keybindings once.
 
 ```bash
-shayar-init-overrides   # copies current shipped files into ~/.config/overrides/
+mkdir -p ~/.config/overrides/hypr/conf/keybindings
+cp -n ~/.config/hypr/conf/keybindings/default.lua ~/.config/overrides/hypr/conf/keybindings/
 ```
 
-Then edit the copies under `~/.config/overrides/`. They take effect on the next
-reload (`hyprctl reload`).
+Edit the copy and run `hyprctl reload`. The override replaces the entire variant. Compare it with the shipped file after updates to pick up new bindings. Move the override aside to return to the shipped version.
 
-## Out of scope (fixed-path tools)
+To copy every supported variant, run `~/.config/shayar/scripts/shayar-init-overrides`. It skips existing files. The supported directories under `hypr/conf/` are `animations`, `decorations`, `keybindings`, `layouts`, `windowrules`, `windows` and `workspaces`. The loader lives in [functions.lua](../../hypr/functions.lua).
 
-`kitty` (`include`s a fixed `custom.conf`) cannot be redirected through `config_path`
-without restructuring `link.sh`. For it, edit the shipped files directly, or
-add a boot-time copy step later if desired. The single settings file
-`shayar.conf` is intentionally the direct edit point (it is the one file
-designed to be user-owned).
+The entry point loads `hypr/monitors.lua` directly. For local display rules use `hypr/custom.lua`, loaded last. Application preferences live in `shayar/settings/shayar.conf`. With a linked checkout, editing either file changes the working tree.

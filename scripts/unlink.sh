@@ -1,49 +1,82 @@
 #!/usr/bin/env bash
+# Restore only destinations installed by this checkout.
 set -euo pipefail
-# unlink.sh - Removes symlinks and restores the latest backup
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+parent="$HOME/.config/shayar-backup"
+active="$parent/active"
+[[ -d $HOME/.config ]] || exit 0
+exec 9<"$HOME/.config"
+flock -n 9 || { echo "Another link operation is running." >&2; exit 1; }
+shopt -s nullglob
 
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
-REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+# Older installs only saved top-level configs in a timestamped directory.
+# Never select an arbitrary directory or overwrite a later local replacement.
+if [[ ! -d $active ]]; then
+    backups=("$parent"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9])
+    for item in "$REPO_ROOT"/config/* "$REPO_ROOT"/config/shayar/{bin,systemd}/*; do
+        case "${item%/*}" in
+            */shayar/bin) target="$HOME/.local/bin/${item##*/}" ;;
+            */shayar/systemd) target="$HOME/.config/systemd/user/${item##*/}" ;;
+            *) target="$HOME/.config/${item##*/}" ;;
+        esac
+        [[ -L $target && $(readlink "$target") == "$item" ]] || continue
+        unlink "$target"
+        if [[ ${target%/*} == "$HOME/.config" && ${#backups[@]} -gt 0 ]]; then
+            saved="${backups[-1]}/${item##*/}"
+            if [[ -e $saved || -L $saved ]]; then
+                mv -Tn -- "$saved" "$target"
+            fi
+        fi
+    done
+    echo "Checked legacy links. Any unmanaged overlay and remaining backups were preserved."
+    exit 0
+fi
 
-echo "Removing Shayar symlinks from ~/.config..."
-
-# Remove symlinks
-for item in "$REPO_ROOT/config"/*; do
-    [ -e "$item" ] || continue
-    basename=$(basename "$item")
-    target="$HOME/.config/$basename"
-
-    if [ -L "$target" ]; then
-        echo "Removing symlink: $target"
-        rm "$target"
-    elif [ -e "$target" ]; then
-        echo "Warning: $target exists but is not a symlink. Skipping."
+[[ -L $active/repo && $(readlink "$active/repo") == "$REPO_ROOT" ]] || {
+    echo "The active backup belongs to a different checkout." >&2
+    exit 1
+}
+records=("$active/links"/{.config,.config/systemd/user,.config/quickshell,.local/bin}/*)
+# Check all destinations before modifying any of them.
+for record in "${records[@]}"; do
+    [[ -L $record ]] || continue
+    relative=${record#"$active/links/"}
+    target="$HOME/$relative"
+    if [[ -e $target || -L $target ]]; then
+        if [[ ! -L $target || $(readlink "$target") != "$(readlink "$record")" ]]; then
+            echo "Local replacement at $target. Rollback stopped before making changes." >&2
+            exit 1
+        fi
     fi
 done
 
-# Find and restore the latest backup
-BACKUP_PARENT="$HOME/.config/shayar-backup"
-if [ -d "$BACKUP_PARENT" ]; then
-    latest_backup=$(ls -td "$BACKUP_PARENT"/* 2>/dev/null | head -n 1 || true)
-    if [ -n "$latest_backup" ] && [ -d "$latest_backup" ]; then
-        echo ":: Restoring latest backup from $latest_backup..."
-        for item in "$latest_backup"/*; do
-            [ -e "$item" ] || continue
-            basename=$(basename "$item")
-            dest="$HOME/.config/$basename"
-            echo "  restoring: $dest"
-            cp -a "$item" "$dest"
-        done
-        # Clean up this specific backup directory
-        rm -rf "$latest_backup"
-        # If the parent backup dir is now empty, remove it too
-        rmdir "$BACKUP_PARENT" 2>/dev/null || true
-        echo "Rollback complete."
-    else
-        echo "No backups found to restore."
+for record in "${records[@]}"; do
+    [[ -L $record ]] || continue
+    relative=${record#"$active/links/"}
+    target="$HOME/$relative"
+    saved="$active/original/$relative"
+    if [[ -L $target && $(readlink "$target") == "$(readlink "$record")" ]]; then
+        unlink "$target"
     fi
-else
-    echo "No backups directory found."
-fi
-
-echo "Shayar unlinked successfully."
+    if [[ -e $saved || -L $saved ]]; then
+        mkdir -p "${target%/*}"
+        mv -Tn -- "$saved" "$target"
+        [[ ! -e $saved && ! -L $saved ]] || { echo "Could not restore $target" >&2; exit 1; }
+        # Older overlays linked directly to the fork. Translate only those
+        # links when restoring them to the packaged shell's QML namespace.
+        if [[ $relative == .config/quickshell/caelestia && -d $target && ! -L $target ]]; then
+            for file in "$target"/{daemons,modules/lock,modules/nexus/pages}/*.qml; do
+                [[ -L $file && $(readlink "$file") == "$REPO_ROOT/config/caelestia/overrides/${file##*/}" ]] || continue
+                tmp=$(mktemp "${file%/*}/.shayar.XXXXXXXX")
+                sed 's/^import Shayar/import Caelestia/' "$file" > "$tmp"
+                mv -T -- "$tmp" "$file"
+            done
+        fi
+        echo "Restored $target"
+    fi
+    unlink "$record"
+done
+# Keep generated overlay revisions in case they contain hand edits.
+archive=$(mktemp -d "$parent/restored.XXXXXXXX")
+mv -T "$active" "$archive"
+echo "Shayar unlinked. Previous overlay files retained in $archive."

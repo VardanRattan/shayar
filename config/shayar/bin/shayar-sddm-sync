@@ -65,16 +65,16 @@ get_wallpaper() {
     echo "$wp"
 }
 
-CAELESTIA_SCHEME="${HOME}/.local/state/caelestia/scheme.json"
+SHELL_SCHEME="${HOME}/.local/state/caelestia/scheme.json"
 QUICKSHELL_COLORS="${HOME}/.config/shayar/colors/quickshell.json"
 
 # --- Extract color from dynamic matugen colors or shayar.json ---
 get_color() {
     local key="$1"
     local color=""
-    if [ -f "$CAELESTIA_SCHEME" ]; then
+    if [ -f "$SHELL_SCHEME" ]; then
         local stripped
-        stripped=$(jq -r ".colours.${key} // empty" "$CAELESTIA_SCHEME" 2>/dev/null)
+        stripped=$(jq -r ".colours.${key} // empty" "$SHELL_SCHEME" 2>/dev/null)
         [ -n "$stripped" ] && color="#${stripped}"
     fi
     if [ -z "$color" ] && [ -f "$QUICKSHELL_COLORS" ]; then

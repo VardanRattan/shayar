@@ -1,60 +1,94 @@
 #!/usr/bin/env python3
-"""
-shayar-preload - Asynchronously warms core desktop binaries, libraries,
-fonts, and Caelestia QML modules into the Linux kernel page cache (RAM)
-using posix_fadvise(POSIX_FADV_WILLNEED).
-
-Executed by systemd --user at boot while SDDM displays the login prompt.
-"""
-import glob
+"""Hint the kernel about desktop startup files. No persistent worker."""
+import argparse
 import os
-import sys
+from pathlib import Path
+import stat
+import struct
 
-def preload_files():
-    targets = [
-        "/usr/bin/Hyprland",
-        "/usr/bin/start-hyprland",
-        "/usr/bin/quickshell",
-        "/usr/bin/caelestia",
-        "/usr/bin/awww-daemon",
-        "/usr/bin/awww",
-        "/usr/bin/kitty",
-        "/usr/bin/hypridle",
-        "/usr/bin/hyprctl",
-        "/usr/bin/wl-paste",
-        "/usr/bin/cliphist",
-        "/usr/bin/matugen",
-    ]
+# ELF64 little-endian header and program header layouts from <elf.h>.
+ELF_HEADER = struct.Struct("<16sHHIQQQIHHHHHH")
+PROGRAM_HEADER = struct.Struct("<IIQQQQQQ")
 
-    patterns = [
-        "/usr/lib/libQt6*.so*",
-        "/usr/lib/libhypr*.so*",
-        "/usr/lib/libwayland*.so*",
-        "/usr/lib/qt6/qml/Quickshell/**/*.qml",
-        "/etc/xdg/quickshell/caelestia/**/*.qml",
-        os.path.expanduser("~/.config/quickshell/caelestia/**/*.qml"),
-        os.path.expanduser("~/.config/shayar/**/*"),
-        os.path.expanduser("~/.cache/shayar/*"),
-        os.path.expanduser("~/.cache/qmlcache/**/*"),
-    ]
 
-    for pat in patterns:
-        targets.extend(glob.glob(pat, recursive=True))
+def startup_files():
+    for name in ("Hyprland", "start-hyprland", "quickshell", "awww-daemon",
+                 "awww", "hypridle", "hyprctl", "wl-paste", "cliphist"):
+        yield Path("/usr/bin") / name
 
-    count = 0
-    for path in targets:
-        if os.path.isfile(path) and not os.path.islink(path):
+    lib = Path("/usr/lib")
+    # Quickshell's startup dependencies. Exclude unrelated modules such as WebEngine.
+    for module in ("WaylandClient", "Widgets", "Quick", "Gui", "Qml", "Network",
+                   "DBus", "Core", "QmlMeta", "QmlModels", "OpenGL", "QmlWorkerScript"):
+        yield lib / f"libQt6{module}.so.6"
+    for pattern in ("libhypr*.so.*", "libwayland*.so.*"):
+        yield from lib.glob(pattern)
+
+    config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+    shell = config / "quickshell/caelestia"
+    if not (shell / "shell.qml").is_file():
+        shell = Path("/etc/xdg/quickshell/caelestia")
+    yield shell / "shell.qml"
+    for part in ("services", "daemons"):
+        yield from (shell / part).glob("*.qml")
+    yield config / "caelestia/shell.json"
+    yield config / "shayar/settings/shayar.conf"
+    yield config / "shayar/scripts/shayar-autostart"
+
+
+def startup_length(fd, size):
+    # Unstripped packages can carry hundreds of MiB of trailing debug data.
+    header = os.pread(fd, ELF_HEADER.size, 0)
+    if not header.startswith(b"\x7fELF"):
+        return size
+    if len(header) != ELF_HEADER.size or header[4:6] != b"\x02\x01":
+        return 0
+    fields = ELF_HEADER.unpack(header)
+    offset, stride, count = fields[5], fields[9], fields[10]
+    if stride != PROGRAM_HEADER.size or offset + stride * count > size:
+        return 0
+    table = os.pread(fd, stride * count, offset)
+    if len(table) != stride * count:
+        return 0
+    end = max((ph[2] + ph[5] for ph in PROGRAM_HEADER.iter_unpack(table)
+               if ph[0] == 1), default=0)  # PT_LOAD
+    return end if end <= size else 0
+
+
+def preload_files(paths, dry_run=False):
+    seen = set()
+    total = 0
+    for path in paths:
+        try:
+            if not path.is_file():
+                continue
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
             try:
-                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_WILLNEED)
+                info = os.fstat(fd)
+                key = info.st_dev, info.st_ino
+                if key in seen or not stat.S_ISREG(info.st_mode):
+                    continue
+                length = startup_length(fd, info.st_size)
+                if not length:  # length zero means the entire file to posix_fadvise
+                    continue
+                if not dry_run:
+                    os.posix_fadvise(fd, 0, length, os.POSIX_FADV_WILLNEED)
+                seen.add(key)
+                total += length
+            finally:
                 os.close(fd)
-                count += 1
-            except Exception:
-                pass
+        except OSError:
+            # Optional packages, disappearing links or unsupported filesystems.
+            continue
+    return len(seen), total
 
-    return count
 
 if __name__ == "__main__":
-    count = preload_files()
-    if "--verbose" in sys.argv or "-v" in sys.argv:
-        print(f":: Preloaded {count} files into page cache")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true", help="count planned bytes without issuing hints")
+    parser.add_argument("-v", "--verbose", action="store_true")
+    args = parser.parse_args()
+    count, total = preload_files(startup_files(), args.dry_run)
+    if args.verbose or args.dry_run:
+        label = "Planned" if args.dry_run else "Requested"
+        print(f"{label} prefetch for {count} files ({total / 1048576:.2f} MiB)")

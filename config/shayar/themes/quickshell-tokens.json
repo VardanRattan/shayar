@@ -24,7 +24,6 @@
     "hover_border_alpha": 0.5,
     "font_size_label": 13,
     "font_size_small": 11,
-    "waybar_clearance": 42,
     "calendar_width": 320,
     "calendar_height": 380,
     "calendar_margin_left": 12,

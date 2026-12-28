@@ -1,132 +1,179 @@
 #!/usr/bin/env bash
+# Install Shayar links without discarding existing files or symlinks.
 set -euo pipefail
-# link.sh - Creates symlinks from the repo to ~/.config
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+BACKUP="$HOME/.config/shayar-backup/active"
+overlay=.config/quickshell/caelestia
+mode=${1:-}
+case "$mode:$#" in
+    :0) ;;
+    --standalone:2|--shell-stage:2|--shell-overlay:1)
+        # Switching is an offline operation. A running shell may own the lock.
+        [[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR && ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" ]] || {
+            echo "Use a login with XDG_RUNTIME_DIR and the standard ~/.config location." >&2
+            exit 1
+        }
+        [[ $mode == --standalone || $HOME/.local/bin/caelestia -ef $REPO_ROOT/config/shayar/bin/caelestia ]] || {
+            echo "Link Shayar before selecting a shell." >&2
+            exit 1
+        }
+        ;;
+    *) echo "Usage: $0 [--standalone STAGE_ROOT | --shell-stage STAGE_ROOT | --shell-overlay]" >&2; exit 2 ;;
+esac
+if [[ $mode == --shell-stage || $mode == --standalone ]]; then
+    for helper in shayar-record shayar-scheme; do
+        if [[ ! -x $REPO_ROOT/config/shayar/bin/$helper || ( $mode == --shell-stage && ! $HOME/.local/bin/$helper -ef $REPO_ROOT/config/shayar/bin/$helper ) ]]; then
+            echo "Missing $helper. Check your checkout and refresh Shayar links." >&2
+            exit 1
+        fi
+    done
+    stage=$(realpath -e -- "$2")
+    [[ $stage != / && $stage != *:* ]] || exit 1
+    "$REPO_ROOT/config/shayar/bin/shayar" --check-shayar-stage "$stage"
+    shell_dir=$stage/etc/xdg/quickshell/shayar
+    [[ -d $shell_dir ]] || shell_dir=$stage/etc/xdg/quickshell/caelestia
+elif [[ $mode == --shell-overlay && ! -f /etc/xdg/quickshell/caelestia/shell.qml ]]; then
+    echo "The packaged Caelestia shell is missing." >&2
+    exit 1
+fi
 
-# Get the absolute path to the directory where the script is located,
-# then get its parent directory (the repo root).
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
-REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-
-echo "Creating symlinks from $REPO_ROOT/config to ~/.config..."
-
-# Create ~/.config if it doesn't exist
-mkdir -p ~/.config
-
-# Backup directory for displaced configs
-BACKUP_DIR="$HOME/.config/shayar-backup/$(date +%Y%m%d_%H%M%S)"
-BACKUP_NEEDED=false
-
-# Loop through all files and directories in the config/ folder
+[[ -n $HOME && $HOME != / && ! $HOME/.config -ef $REPO_ROOT/config ]] || {
+    echo "Cannot link over the source directory or an invalid home." >&2
+    exit 1
+}
+# A checkout inside a managed destination would be moved with its own backup.
 for item in "$REPO_ROOT/config"/*; do
-    # Skip if it's not actually a file or directory (e.g., empty directory glob)
-    [ -e "$item" ] || continue
-
-    basename=$(basename "$item")
-    target="$HOME/.config/$basename"
-
-    # If target exists and is NOT already a symlink to our repo, back it up
-    if [ -e "$target" ] && [ ! -L "$target" ]; then
-        if [ "$BACKUP_NEEDED" = false ]; then
-            mkdir -p "$BACKUP_DIR"
-            BACKUP_NEEDED=true
-            echo ":: Backing up existing configs to $BACKUP_DIR"
-        fi
-        cp -a "$target" "$BACKUP_DIR/$basename"
-        echo "  backed up: $target -> $BACKUP_DIR/$basename"
+    target="$HOME/.config/${item##*/}"
+    if [[ -d $target && ! -L $target && $REPO_ROOT/ == "$(realpath "$target")/"* ]]; then
+        echo "Move this checkout outside $target before linking." >&2
+        exit 1
     fi
-
-    echo "Linking $basename -> $target"
-    rm -rf "$target"
-    ln -s "$item" "$target"
 done
-
-# Link CLI tools from config/shayar/bin to ~/.local/bin
-if [ -d "$REPO_ROOT/config/shayar/bin" ]; then
-    mkdir -p "$HOME/.local/bin"
-    echo "Linking CLI tools from $REPO_ROOT/config/shayar/bin to ~/.local/bin..."
-    for bin_item in "$REPO_ROOT/config/shayar/bin"/*; do
-        [ -e "$bin_item" ] || continue
-        bin_name=$(basename "$bin_item")
-        ln -sf "$bin_item" "$HOME/.local/bin/$bin_name"
-    done
+mkdir -p "$HOME/.config"
+exec 9<"$HOME/.config"
+flock -n 9 || { echo "Another link operation is running." >&2; exit 1; }
+if [[ -n $mode ]]; then
+    instances=$(qs list -a -j)
+    [[ $instances == "No running instances." || $instances == "[]" ]] || {
+        echo "Leave the Quickshell session before switching shells." >&2
+        exit 1
+    }
+fi
+mkdir -p -m 700 "$BACKUP"
+if [[ -e $BACKUP/repo || -L $BACKUP/repo ]]; then
+    [[ $(readlink "$BACKUP/repo") == "$REPO_ROOT" ]] || {
+        echo "Unlink the previous Shayar checkout first." >&2
+        exit 1
+    }
+else
+    ln -sT "$REPO_ROOT" "$BACKUP/repo"
 fi
 
-# Link systemd user units
-if [ -d "$REPO_ROOT/config/shayar/systemd" ]; then
-    mkdir -p "$HOME/.config/systemd/user"
-    echo "Linking systemd user services from $REPO_ROOT/config/shayar/systemd to ~/.config/systemd/user..."
-    for unit_item in "$REPO_ROOT/config/shayar/systemd"/*; do
-        [ -e "$unit_item" ] || continue
-        unit_name=$(basename "$unit_item")
-        ln -sf "$unit_item" "$HOME/.config/systemd/user/$unit_name"
-    done
-fi
-
-# Setup Caelestia Shell QML overlay (keeps upstream updates smooth while branding About page, lockscreen, and fallback assets)
-if [ -d "/etc/xdg/quickshell/caelestia" ]; then
-    CAEL_DIR="$HOME/.config/quickshell/caelestia"
-    echo "Setting up Caelestia QML overlay in $CAEL_DIR..."
-    rm -rf "$CAEL_DIR"
-    mkdir -p "$CAEL_DIR"
-
-    # Components, services, shell.qml, utils, LICENSE
-    for d in components services shell.qml utils LICENSE; do
-        [ -e "/etc/xdg/quickshell/caelestia/$d" ] && ln -sf "/etc/xdg/quickshell/caelestia/$d" "$CAEL_DIR/$d"
-    done
-
-    # Assets: mirror all upstream assets but replace logo.svg with Shayar logo
-    mkdir -p "$CAEL_DIR/assets"
-    for a in /etc/xdg/quickshell/caelestia/assets/*; do
-        a_name=$(basename "$a")
-        if [ "$a_name" != "logo.svg" ]; then
-            ln -sf "$a" "$CAEL_DIR/assets/$a_name"
+# Keep the original and the expected link separately so repeated installs
+# cannot overwrite the first backup, even for dangling symlinks.
+install_link() {
+    local source=$1 relative=$2 expected=
+    local target="$HOME/$relative" saved="$BACKUP/original/$relative" record="$BACKUP/links/$relative"
+    mkdir -p "${target%/*}" "${record%/*}"
+    if [[ -L $record ]]; then
+        expected=$(readlink "$record")
+        if [[ -e $target || -L $target ]]; then
+            if [[ ! -L $target || $(readlink "$target") != "$expected" ]]; then
+                echo "Local replacement at $target, refusing to overwrite it." >&2
+                return 1
+            fi
+            [[ $source != "$expected" ]] || return 0
         fi
+    elif [[ -e $target || -L $target ]]; then
+        if [[ ! -L $target || $(readlink "$target") != "$source" ]]; then
+            mkdir -p "${saved%/*}"
+            [[ ! -e $saved && ! -L $saved ]] || { echo "Backup already exists at $saved" >&2; return 1; }
+            mv -T -- "$target" "$saved"
+            echo "Saved $target to $saved"
+        fi
+    fi
+    if ! ln -sfnT "$source" "$record" || ! ln -sfnT "$source" "$target"; then
+        if [[ -n ${expected:-} ]]; then
+            ln -sfnT "$expected" "$record"
+        elif [[ ! -e $target && ! -L $target && ( -e $saved || -L $saved ) ]]; then
+            mv -Tn -- "$saved" "$target"
+            [[ ! -L $record ]] || unlink "$record"
+        fi
+        return 1
+    fi
+}
+
+if [[ $mode == --shell-stage ]]; then
+    # Older checkouts only linked the compatibility command.
+    if [[ ! -e $HOME/.local/bin/shayar && ! -L $HOME/.local/bin/shayar ]]; then
+        install_link "$REPO_ROOT/config/shayar/bin/shayar" ".local/bin/shayar"
+    fi
+    install_link "$shell_dir" "$overlay"
+    echo "Selected staged Shayar shell for the next login."
+    exit 0
+fi
+
+if [[ -z $mode || $mode == --standalone ]]; then
+    for item in "$REPO_ROOT/config"/*; do
+        [[ -e $item ]] || continue
+        install_link "$item" ".config/${item##*/}"
     done
-    if [ -f "$REPO_ROOT/config/shayar/assets/shayar.svg" ]; then
-        ln -sf "$REPO_ROOT/config/shayar/assets/shayar.svg" "$CAEL_DIR/assets/logo.svg"
+    for item in "$REPO_ROOT/config/shayar/bin"/*; do
+        [[ -e $item ]] || continue
+        install_link "$item" ".local/bin/${item##*/}"
+    done
+    for item in "$REPO_ROOT/config/shayar/systemd"/*; do
+        [[ -e $item ]] || continue
+        install_link "$item" ".config/systemd/user/${item##*/}"
+    done
+
+    if [[ $mode == --standalone ]]; then
+        install_link "$shell_dir" "$overlay"
+        echo "Linked standalone Shayar for the next login."
+        exit 0
     fi
 
-    # Modules
-    mkdir -p "$CAEL_DIR/modules"
-    for m in /etc/xdg/quickshell/caelestia/modules/*; do
-        m_name=$(basename "$m")
-        if [ -f "$REPO_ROOT/config/caelestia/overrides/$m_name" ]; then
-            ln -sf "$REPO_ROOT/config/caelestia/overrides/$m_name" "$CAEL_DIR/modules/$m_name"
-        elif [ "$m_name" = "lock" ]; then
-            mkdir -p "$CAEL_DIR/modules/lock"
-            for lk in /etc/xdg/quickshell/caelestia/modules/lock/*; do
-                lk_name=$(basename "$lk")
-                if [ -f "$REPO_ROOT/config/caelestia/overrides/$lk_name" ]; then
-                    ln -sf "$REPO_ROOT/config/caelestia/overrides/$lk_name" "$CAEL_DIR/modules/lock/$lk_name"
-                else
-                    ln -sf "$lk" "$CAEL_DIR/modules/lock/$lk_name"
-                fi
-            done
-        elif [ "$m_name" = "nexus" ]; then
-            mkdir -p "$CAEL_DIR/modules/nexus"
-            for n in /etc/xdg/quickshell/caelestia/modules/nexus/*; do
-                n_name=$(basename "$n")
-                if [ "$n_name" = "pages" ]; then
-                    mkdir -p "$CAEL_DIR/modules/nexus/pages"
-                    for p in /etc/xdg/quickshell/caelestia/modules/nexus/pages/*; do
-                        p_name=$(basename "$p")
-                        if [ "$p_name" = "AboutPage.qml" ] && [ -f "$REPO_ROOT/config/caelestia/overrides/AboutPage.qml" ]; then
-                            ln -sf "$REPO_ROOT/config/caelestia/overrides/AboutPage.qml" "$CAEL_DIR/modules/nexus/pages/AboutPage.qml"
-                        else
-                            ln -sf "$p" "$CAEL_DIR/modules/nexus/pages/$p_name"
-                        fi
-                    done
-                else
-                    ln -sf "$n" "$CAEL_DIR/modules/nexus/$n_name"
-                fi
-            done
-        else
-            ln -sf "$m" "$CAEL_DIR/modules/$m_name"
-        fi
-    done
+    # A routine dotfile sync must preserve explicit opt-in.
+    if [[ -L $BACKUP/links/$overlay && $(readlink "$BACKUP/links/$overlay") == */etc/xdg/quickshell/@(caelestia|shayar) ]]; then
+        echo "Preserving staged shell selection."
+        exit 0
+    fi
 fi
 
-echo "Done! Your dev environment is linked up."
-if [ "$BACKUP_NEEDED" = true ]; then
-    echo ":: Previous configs saved to: $BACKUP_DIR"
+# Split only directories that contain overrides. Other directories stay linked
+# as a whole so new files from the package are visible after upgrades.
+upstream=/etc/xdg/quickshell/caelestia
+if [[ -f $upstream/shell.qml ]]; then
+    CAEL_DIR=$(mktemp -d "$BACKUP/overlay.XXXXXXXX")
+    overrides="$REPO_ROOT/config/caelestia/overrides"
+    for branch in . assets daemons modules modules/lock modules/nexus modules/nexus/pages; do
+        [[ -d $upstream/$branch ]] || continue
+        mkdir -p "$CAEL_DIR/$branch"
+        for entry in "$upstream/$branch"/*; do
+            [[ -e $entry ]] || continue
+            name=${entry##*/}
+            dest="$CAEL_DIR/$branch/$name"
+            case "$branch/$name" in
+                ./assets|./daemons|./modules|modules/lock|modules/nexus|modules/nexus/pages)
+                    continue ;;
+                assets/logo.svg)
+                    entry="$REPO_ROOT/config/shayar/assets/shayar.svg" ;;
+                daemons/BatteryMonitor.qml|modules/lock/*.qml|modules/nexus/pages/*.qml)
+                    if [[ -f $overrides/$name ]]; then
+                        sed "s/^import Shayar/import Caelestia/" "$overrides/$name" > "$dest"
+                        continue
+                    fi ;;
+            esac
+            ln -sT "$entry" "$dest"
+        done
+    done
+
+    record="$BACKUP/links/$overlay"
+    if [[ -L $record && $(readlink "$record") == "$BACKUP"/overlay.* ]] && diff -qr --no-dereference "$CAEL_DIR" "$(readlink "$record")" >/dev/null; then
+        # Only this invocation's unused, freshly generated tree is disposable.
+        rm -rf -- "$CAEL_DIR"
+        CAEL_DIR=$(readlink "$record")
+    fi
+    install_link "$CAEL_DIR" "$overlay"
 fi
+echo "Shayar linked. Rollback data in $BACKUP"

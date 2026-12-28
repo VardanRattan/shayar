@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added the standalone Shayar shell, staged builds, package recipes and reversible shell selection.
+- Renamed the native libraries, QML modules and CLI to Shayar. Existing shortcuts and state use the compatibility profile.
+- Consolidated the recovery overlay and shell sources. The fork uses Shayar’s wallpaper and palette commands directly.
+- Reduced background work from notification timers, network events, idle recording, dashboard audio and GPU polling.
+- Removed legacy desktop hooks and Rasi output. Switched the default GTK and icon themes to adw-gtk3-dark and Breeze Dark.
+- Updated the setup guide and isolated tests. CI checks the checkout without installing a desktop.
+
 ## [1.1.0] - 2026-10-01
 
 ### Added

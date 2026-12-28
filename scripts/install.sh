@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Shayar Bootstrap — one-command machine initialization
-# Usage: bash <(curl -fsSL https://raw.githubusercontent.com/VardanRattan/shayar/main/scripts/install.sh)
+# Use --stage-shell to build the standalone shell. The legacy bootstrap runs without arguments.
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -56,11 +55,11 @@ phase1_packages() {
         paru|yay|pacman)
             local arch_pkgs=(
                 "${official[@]}"
-                network-manager-applet ttf-jetbrains-mono-nerd ttf-fira-sans otf-font-awesome
+                adw-gtk-theme breeze-icons network-manager-applet ttf-jetbrains-mono-nerd ttf-fira-sans otf-font-awesome
             )
             install_pkg "$pm" "${arch_pkgs[@]}"
             # AUR / arch-specific
-            install_pkg "$pm" tty-clock ttf-rubik ttf-geist ttf-geist-mono-nerd bibata-cursor-theme awww matugen caelestia-shell caelestia-cli caelestia-sddm-locklike-git kora-icon-theme tela-circle-dracula-icon-theme 2>/dev/null || \
+            install_pkg "$pm" tty-clock ttf-rubik ttf-geist ttf-geist-mono-nerd bibata-cursor-theme awww matugen caelestia-shell caelestia-cli caelestia-sddm-locklike-git 2>/dev/null || \
                 warn "Some AUR packages failed. Install manually."
             ;;
         dnf)
@@ -119,7 +118,7 @@ phase2_shell() {
 
     if [ ! -d "$HOME/.oh-my-zsh" ]; then
         info "Installing Oh My Zsh..."
-        sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+        sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" --unattended
     else
         info "Oh My Zsh already installed"
     fi
@@ -130,13 +129,13 @@ phase2_shell() {
     mkdir -p "$plugins_dir"
 
     if [ ! -d "$plugins_dir/zsh-autosuggestions" ]; then
-        git clone https://github.com/zsh-users/zsh-autosuggestions "$plugins_dir/zsh-autosuggestions"
+        git clone https://github.com/zsh-users/zsh-autosuggestions "$plugins_dir/zsh-autosuggestions" || warn "Failed to clone zsh-autosuggestions"
     fi
     if [ ! -d "$plugins_dir/zsh-syntax-highlighting" ]; then
-        git clone https://github.com/zsh-users/zsh-syntax-highlighting "$plugins_dir/zsh-syntax-highlighting"
+        git clone https://github.com/zsh-users/zsh-syntax-highlighting "$plugins_dir/zsh-syntax-highlighting" || warn "Failed to clone zsh-syntax-highlighting"
     fi
     if [ ! -d "$plugins_dir/fast-syntax-highlighting" ]; then
-        git clone https://github.com/zdharma-continuum/fast-syntax-highlighting "$plugins_dir/fast-syntax-highlighting"
+        git clone https://github.com/zdharma-continuum/fast-syntax-highlighting "$plugins_dir/fast-syntax-highlighting" || warn "Failed to clone fast-syntax-highlighting"
     fi
 
     info "Shell plugins installed"
@@ -147,13 +146,10 @@ phase3_link() {
     info "Linking config files..."
     bash "$REPO_DIR/scripts/link.sh"
 
-    # Enable background page-cache preloader and user session lingering
+    # The one-shot preloader can run on login. Leave the user's linger policy alone.
     if command -v systemctl >/dev/null 2>&1; then
         systemctl --user daemon-reload 2>/dev/null || true
         systemctl --user enable shayar-preload.service 2>/dev/null || true
-    fi
-    if command -v loginctl >/dev/null 2>&1; then
-        loginctl enable-linger "$USER" 2>/dev/null || true
     fi
 }
 
@@ -209,8 +205,59 @@ print_summary() {
     echo ""
 }
 
+# Build a separate, persistent shell root. Never run package management, relink
+# the desktop or write to the system Qt directories in this mode.
+stage_shell() (
+    local parent="${XDG_DATA_HOME:-$HOME/.local/share}/shayar/shells"
+    local build stage tool qtbin
+    [[ -f $REPO_DIR/shell/CMakeLists.txt ]] || { error "Use a source checkout to build the shell."; exit 1; }
+    for tool in cmake ninja qmake6 ldd; do
+        has_cmd "$tool" || { error "Missing build tool: $tool"; exit 1; }
+    done
+    qtbin=$(qmake6 -query QT_INSTALL_BINS)
+    [[ -x $qtbin/qmlformat ]] || { error "Qt 6 qmlformat is missing."; exit 1; }
+    mkdir -p "$parent"
+    parent=$(realpath -e "$parent")
+    [[ $parent != *:* ]] || { error "Qt import paths cannot contain a colon."; exit 1; }
+    build=$(mktemp -d "${TMPDIR:-/tmp}/shayar-build.XXXXXXXX")
+    stage=
+    trap 'rm -rf -- "$build"; if [[ -n $stage ]]; then rm -rf -- "$stage"; fi' EXIT
+    cmake -S "$REPO_DIR/shell" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
+    cmake --build "$build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+    stage=$(mktemp -d "$parent/release.XXXXXXXX")
+    DESTDIR="$stage" cmake --install "$build" --strip
+    "$REPO_DIR/config/shayar/bin/shayar" --check-shayar-stage "$stage"
+    find "$stage" -name '*.qml' -print0 | xargs -0 "$qtbin/qmlformat" >/dev/null
+    local so
+    while IFS= read -r -d '' so; do
+        ldd "$so" >> "$build/dependencies"
+    done < <(find "$stage" -name '*.so' -print0)
+    awk -v root="$stage/" '/not found/ || (/libshayar.*=>/ && !index($0, root)) {print; bad=1} END {exit bad || !NR}' "$build/dependencies"
+    "$stage/usr/lib/shayar/version" --short
+    printf 'Verified shell stage. No session changes made.\n%s\n' "$stage"
+    stage=
+)
+
 # ---- main ----
 main() {
+    case "${1:-}:$#" in
+        --stage-shell:1) stage_shell; return ;;
+        --help:1|-h:1)
+            printf '%s\n' "Usage: $0 [--stage-shell]" \
+                "  --stage-shell  Build and verify a private shell release without changing the session." \
+                "  No arguments   Legacy bootstrap. Installs packages, links configs and writes ~/.zshrc."
+            return ;;
+        :0) ;;
+        *) error "Usage: $0 [--stage-shell]"; return 2 ;;
+    esac
+    if [[ ! -f $REPO_DIR/scripts/link.sh || ! -f $REPO_DIR/config/shayar/scripts/shayar-design-tokens ]]; then
+        error "Clone the Shayar repository and run bash scripts/install.sh from the checkout."
+        return 1
+    fi
+    if [[ $CONFIG_HOME != "$HOME/.config" ]]; then
+        error "The desktop installer currently requires the standard ~/.config location."
+        return 1
+    fi
     echo "=== Shayar Bootstrap ==="
     echo ""
 

@@ -4,7 +4,7 @@ set -euo pipefail
 # 1. Define fallbacks as explicit functions to prevent quote-stripping issues
 lock_action()     { qs -c caelestia ipc call lock lock; }
 suspend_action()  { systemctl suspend; }
-logout_action()   { hyprctl dispatch exit; }
+logout_action()   { hyprctl dispatch 'hl.dsp.exit()'; }
 reboot_action()   { systemctl reboot; }
 poweroff_action() { systemctl poweroff; }
 
@@ -18,7 +18,7 @@ Usage: $(basename "$0") [OPTION]
 A capsule wrapper for system power management features.
 
 Options:
-  -l, --lock        Lock the screen using hyprlock
+  -l, --lock        Lock the screen using Shayar
   -s, --suspend     Suspend the system via systemctl
   -e, --logout      Gracefully exit the desktop environment
   -r, --reboot      Reboot the machine

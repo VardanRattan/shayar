@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+if [[ ${1:-} == w || ${1:-} == --wipe ]]; then
+    exec cliphist wipe
+fi
+if "$HOME/.config/shayar/bin/shayar" --shayar-active; then
+    entry=$(cliphist list | fuzzel --dmenu --with-nth=2 --accept-nth=1) || exit 0
+    [[ $entry =~ ^[0-9]+$ ]] || exit 1
+    case "${1:-}" in
+        d|-d|--delete) printf '%s\t' "$entry" | cliphist delete ;;
+        *) printf '%s\t' "$entry" | cliphist decode | wl-copy ;;
+    esac
+    exit $?
+fi
 case "${1:-}" in
     d|--delete)
-        caelestia clipboard -d
-    ;;
-    w|--wipe)    
-        cliphist wipe
+        "$HOME/.config/shayar/bin/shayar" clipboard -d
     ;;
     *)
-        caelestia clipboard
+        "$HOME/.config/shayar/bin/shayar" clipboard
     ;;
 esac

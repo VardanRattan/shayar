@@ -1,0 +1,34 @@
+pkgname=shayar-shell-git
+pkgver=2.6.0
+pkgrel=1
+pkgdesc='Shayar desktop shell and private Quickshell plugins'
+arch=('x86_64')
+url='https://github.com/VardanRattan/shayar'
+license=('GPL-3.0-only')
+depends=('quickshell-git' 'qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-imageformats'
+         'qt6-m3shapes-git' 'libqalculate' 'libpipewire' 'lm_sensors' 'aubio' 'libcava'
+         'networkmanager' 'brightnessctl' 'power-profiles-daemon' 'ttf-material-symbols-variable'
+         'ttf-rubik-vf' 'ttf-cascadia-code-nerd' 'bash' 'gcc-libs' 'glibc')
+makedepends=('git' 'cmake' 'ninja' 'qt6-shadertools' 'pkgconf')
+optdepends=('ddcutil: external monitor brightness' 'swappy: screenshot editing'
+            'shayar-dotfiles-git: desktop integration and shell command bridge')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/shayar"
+    printf '2.6.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cmake -S "$srcdir/shayar/shell" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
+    cmake --build "$srcdir/build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+}
+
+package() {
+    local stage="$pkgdir/usr/lib/shayar-shell"
+    DESTDIR="$stage" cmake --install "$srcdir/build"
+    "$srcdir/shayar/config/shayar/bin/shayar" --check-shayar-stage "$stage"
+    install -Dm644 "$srcdir/shayar/shell/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

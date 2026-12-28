@@ -4,9 +4,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-export XDG_CONFIG_HOME="$ROOT/config"
+# The generator also writes GTK and Hyprland settings. Keep all writes private.
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+export XDG_CONFIG_HOME="$scratch/config"
 export TOKENS_FILE="$ROOT/config/shayar/themes/design-tokens.json"
-export OUT_DIR="$ROOT/config/shayar/themes"
+export OUT_DIR="$XDG_CONFIG_HOME/shayar/themes"
+mkdir -p "$XDG_CONFIG_HOME"/{gtk-3.0,gtk-4.0,hypr,fastfetch}
+cp config/fastfetch/config.jsonc "$XDG_CONFIG_HOME/fastfetch/"
 
 PASS=0
 FAIL=0
@@ -41,11 +46,7 @@ echo ""
 echo "--- JSON validity ---"
 # ------------------------------------------------------------------
 for f in config/shayar/themes/design-tokens.json config/shayar/themes/shayar.json config/shayar/version.json config/caelestia/shell.json; do
-    if [ -f "$f" ]; then
-        check "$f" jq -e . "$f"
-    else
-        skip "$f not found"
-    fi
+    check "$f" jq -e . "$f"
 done
 
 # ------------------------------------------------------------------
@@ -67,34 +68,28 @@ for f in config/shayar/scripts/* config/shayar/themes/glass/theme.sh config/shay
     fi
 done
 
-# Lua syntax (requires luac or lua -p)
 if command -v luac &>/dev/null; then
     while IFS= read -r -d '' f; do
         check "lua syntax: $f" luac -p "$f"
     done < <(find config/hypr/ -name "*.lua" -print0)
-elif command -v lua &>/dev/null; then
-    while IFS= read -r -d '' f; do
-        check "lua syntax: $f" lua -p "$f"
-    done < <(find config/hypr/ -name "*.lua" -print0)
 else
-    skip "luac/lua not found — skipping Lua syntax checks"
+    skip "luac not found"
 fi
 
-# luacheck temporarily disabled (fails on Hyprland environment globals)
-# if command -v luacheck &>/dev/null; then
-#     while IFS= read -r -d '' f; do
-#         check "luacheck: $f" luacheck --globals hl dt Quickshell --no-max-line-length "$f"
-#     done < <(find config/hypr/ -name "*.lua" -print0)
-# fi
-
-# ------------------------------------------------------------------
 echo "--- Token generation ---"
 # ------------------------------------------------------------------
 check "shayar-design-tokens generate" config/shayar/scripts/shayar-design-tokens generate
 
 # Verify all expected output files exist
-for f in design-tokens.css design-tokens.lua design-tokens.rasi design-tokens.env design-tokens-hyprlock.conf design-tokens-kitty.conf shayar.json quickshell-tokens.json fastfetch.jsonc; do
-    check "generated: $f" test -f config/shayar/themes/"$f"
+for f in design-tokens.css design-tokens.lua design-tokens.env design-tokens-hyprlock.conf design-tokens-kitty.conf design-tokens-gtk.ini shayar.json quickshell-tokens.json fastfetch.jsonc; do
+    check "generated: $f" test -s "$OUT_DIR/$f"
+done
+check "Hyprland token sync" cmp "$OUT_DIR/design-tokens.lua" "$XDG_CONFIG_HOME/hypr/design-tokens.lua"
+check "Tracked token files match the source" env OUT_DIR="$ROOT/config/shayar/themes" config/shayar/scripts/shayar-design-tokens verify
+check "Tracked GTK settings" cmp "$OUT_DIR/design-tokens-gtk.ini" config/shayar/themes/design-tokens-gtk.ini
+check "Tracked Hyprland tokens" cmp "$OUT_DIR/design-tokens.lua" config/hypr/design-tokens.lua
+for gtk in gtk-3.0 gtk-4.0; do
+    check "$gtk token sync" cmp "$OUT_DIR/design-tokens-gtk.ini" "$XDG_CONFIG_HOME/$gtk/settings.ini"
 done
 
 # ------------------------------------------------------------------
@@ -126,7 +121,8 @@ echo "--- Reference integrity ---"
 # ------------------------------------------------------------------
 check "caelestia shell config exists" test -f config/caelestia/shell.json
 check "caelestia scheme template exists" test -f config/matugen/templates/caelestia-scheme.json
-check "caelestia cli shim exists" test -x config/shayar/bin/caelestia
+check "Shayar CLI exists" test -x config/shayar/bin/shayar
+check "legacy CLI alias" test config/shayar/bin/caelestia -ef config/shayar/bin/shayar
 check "shayar-power script exists" test -f config/shayar/bin/shayar-power
 check "shayar-power-toggle script exists" test -f config/shayar/bin/shayar-power-toggle
 check "shayar-calendar-toggle script exists" test -f config/shayar/bin/shayar-calendar-toggle
@@ -162,43 +158,61 @@ done
 
 # ------------------------------------------------------------------
 echo "--- Hyprland Lua module integrity ---"
-# ------------------------------------------------------------------
-# verify hyprland.lua exists and sources conf/*.lua
-if [ -f config/hypr/hyprland.lua ]; then
-    check "hyprland.lua exists" test -f config/hypr/hyprland.lua
-    # verify tracked conf files exist
-    for f in $(find config/hypr/conf -name "*.lua"); do
-        [ -f "$f" ] && pass "$f exists"
-    done
+check "Hyprland entry point" test -f config/hypr/hyprland.lua
+while read -r module; do
+    check "Hyprland module $module" test -f "config/hypr/${module//.//}.lua"
+done < <(awk -F '"' '/^require\("/ {print $2}' config/hypr/hyprland.lua)
+
+echo "--- Desktop startup and rollback ---"
+check "Shayar native and QML names" python3 - <<'PYTEST'
+from pathlib import Path
+
+for path in Path("shell").rglob("*"):
+    if {"tests", "3rdparty"}.intersection(path.parts) or path.suffix == ".md":
+        continue
+    if "caelestia" in path.name.casefold() or (
+        path.is_file() and b"caelestia" in path.read_bytes().lower()
+    ):
+        raise SystemExit(f"Legacy name in {path}")
+PYTEST
+check "safe links, shell selection and rollback" bash shell/tests/links.sh
+check "preload selection and ELF ranges" python3 shell/tests/preload.py
+for script in scripts/*.sh shell/tests/*.sh; do
+    check "bash syntax: $script" bash -n "$script"
+done
+for helper in shayar-record shayar-scheme; do
+    check "standalone helper: $helper" test -x "config/shayar/bin/$helper"
+done
+if command -v matugen >/dev/null && command -v cliphist >/dev/null; then
+    check "standalone palette, clipboard and wallpaper commands" bash shell/tests/commands.sh
+else
+    skip "standalone command tests require matugen and cliphist"
+fi
+if command -v git >/dev/null && command -v bsdtar >/dev/null; then
+    check "package contents and bootstrap" bash shell/tests/package.sh
+else
+    skip "package fixture requires git and bsdtar"
 fi
 
+if command -v qmake6 >/dev/null 2>&1 && qtbin=$(qmake6 -query QT_INSTALL_BINS) && [[ -x $qtbin/qmlformat ]]; then
+    check "QML syntax" bash -c 'find shell -name "*.qml" -type f -print0 | xargs -0 "$1" >/dev/null' _ "$qtbin/qmlformat"
+else
+    skip "QML syntax requires Qt 6 qmlformat"
+fi
+
+echo "--- QML IPC references ---"
 # ------------------------------------------------------------------
-echo "--- QML IPC Behavioral Integrity ---"
-# ------------------------------------------------------------------
-IPC_CALLS=$(grep -roE 'qs .* ipc call [a-zA-Z0-9_-]+ [a-zA-Z0-9_-]+' config/shayar/bin/ | sed 's/.*ipc call \([a-zA-Z0-9_-]\+\) \([a-zA-Z0-9_-]\+\)/\1 \2/' | sort -u || true)
+IPC_CALLS=$(grep -rhoE 'qs -c caelestia ipc call [a-zA-Z0-9_-]+ [a-zA-Z0-9_-]+' config/shayar/{bin,scripts} config/hypr | cut -d' ' -f6- | sort -u || true)
 
 if [ -n "$IPC_CALLS" ]; then
     while read -r target method; do
-        caelestia_dir=""
-        if [ -d "/home/vr/dev/caelestia-shell" ]; then
-            caelestia_dir="/home/vr/dev/caelestia-shell"
-        elif [ -d "/usr/share/caelestia-shell" ]; then
-            caelestia_dir="/usr/share/caelestia-shell"
-        fi
-
-        if [ -d "config/quickshell" ]; then
-            target_found=$(grep -rl "target: \"$target\"" config/quickshell/ 2>/dev/null || true)
-        elif [ -n "$caelestia_dir" ]; then
-            target_found=$(grep -rl "target: \"$target\"" "$caelestia_dir" 2>/dev/null || true)
-        else
-            target_found=""
-        fi
+        target_found=$(grep -rl --include='*.qml' "target: \"$target\"" shell/daemons shell/modules shell/services || true)
 
         if [ -n "$target_found" ]; then
             pass "QML IPC target '$target' exists"
             method_found=0
             for qml_file in $target_found; do
-                if grep -q "function $method" "$qml_file"; then
+                if grep -Eq "function $method[[:space:]]*\\(" "$qml_file"; then
                     method_found=1
                     break
                 fi
@@ -208,8 +222,6 @@ if [ -n "$IPC_CALLS" ]; then
             else
                 fail "QML IPC method '$target.$method' is missing in $target_found"
             fi
-        elif [ "$target" = "drawers" ] || [ "$target" = "nexus" ]; then
-            pass "Caelestia QML IPC target '$target' verified"
         else
             fail "QML IPC target '$target' used in scripts but missing in QML"
         fi

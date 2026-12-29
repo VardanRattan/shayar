@@ -125,7 +125,7 @@ struct FontConfig {
     int size;
     int weight = QFont::Normal;
     bool italic = false;
-    QVariantMap vaxes = { { u"ROND"_s, 25 } };
+    QVariantMap vaxes = {};
 };
 
 } // namespace detail
@@ -157,30 +157,30 @@ struct FontConfig {
     };
 
 // clang-format off
-FONT_STYLE(Headline, u"GoogleSansFlex"_s,
-    FONT({ .size = 32, .weight = QFont::Medium }),
-    FONT({ .size = 28, .weight = QFont::Medium }),
+FONT_STYLE(Headline, u"Geist"_s,
+    FONT({ .size = 32, .weight = QFont::DemiBold }),
+    FONT({ .size = 28, .weight = QFont::DemiBold }),
     FONT({ .size = 24, .weight = QFont::Medium })
 )
-FONT_STYLE(Title, u"GoogleSansFlex"_s,
-    FONT({ .size = 22, .weight = QFont::Medium }),
+FONT_STYLE(Title, u"Geist"_s,
+    FONT({ .size = 22, .weight = QFont::DemiBold }),
     FONT({ .size = 16, .weight = QFont::Medium }),
     FONT({ .size = 14, .weight = QFont::Medium })
 )
-FONT_STYLE(Body, u"GoogleSansFlex"_s,
+FONT_STYLE(Body, u"Geist"_s,
     FONT({ .size = 16 }),
     FONT({ .size = 14 }),
     FONT({ .size = 12 })
 )
-FONT_STYLE(Label, u"GoogleSansFlex"_s,
+FONT_STYLE(Label, u"Geist"_s,
     FONT({ .size = 14, .weight = QFont::Medium }),
     FONT({ .size = 12, .weight = QFont::Medium }),
     FONT({ .size = 11 })
 )
-FONT_STYLE(Mono, u"CaskaydiaCove NF"_s,
-    FONT({ .size = 16, .vaxes = {} }),
-    FONT({ .size = 14, .vaxes = {} }),
-    FONT({ .size = 12, .vaxes = {} })
+FONT_STYLE(Mono, u"Geist Mono"_s,
+    FONT({ .size = 16 }),
+    FONT({ .size = 14 }),
+    FONT({ .size = 12 })
 )
 // clang-format on
 
@@ -214,9 +214,8 @@ class AppearanceFont : public settings::ObjectNode {
     CONFIG_SUBOBJECT(FontStyleLabel, label)
     CONFIG_SUBOBJECT(FontStyleMono, mono)
     CONFIG_SUBOBJECT(FontStyleIcon, icon)
-    CONFIG_PROPERTY(QString, clock, u"Rubik"_s)
-    // Google Sans Flex doesn't play well with unicode symbols apparently, so use Rubik instead
-    CONFIG_PROPERTY(QString, workspaces, u"Rubik"_s)
+    CONFIG_PROPERTY(QString, clock, u"Geist Mono"_s)
+    CONFIG_PROPERTY(QString, workspaces, u"Geist Mono"_s)
 };
 
 class AnimDurations : public settings::ObjectNode {

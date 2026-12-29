@@ -85,13 +85,13 @@ class UtilitiesConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesGameMode, gameMode)
     CONFIG_LIST(EntryList, quickToggles,
         DEFAULT_ARG({
-            LIST_ENTRY(wifi, true),
-            LIST_ENTRY(bluetooth, true),
             LIST_ENTRY(mic, true),
-            LIST_ENTRY(settings, true),
-            LIST_ENTRY(gameMode, true),
-            LIST_ENTRY(wallpaperPlaying, true),
             LIST_ENTRY(dnd, true),
+            LIST_ENTRY(gameMode, true),
+            LIST_ENTRY(settings, true),
+            LIST_ENTRY(wifi, false),
+            LIST_ENTRY(bluetooth, false),
+            LIST_ENTRY(wallpaperPlaying, false),
             LIST_ENTRY(vpn, false),
         }))
 };

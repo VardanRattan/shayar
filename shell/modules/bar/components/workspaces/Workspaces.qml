@@ -15,6 +15,7 @@ ClipRect {
 
     required property ShellScreen screen
     required property bool fullscreen
+    property bool quiet: false
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: !!Hypr.specialWorkspaceFor(monitor)
@@ -28,7 +29,7 @@ ClipRect {
                 length: shown
             }, (_, i) => String(i + 1));
 
-        const allMonitors = !Config.bar.workspaces.perMonitor;
+        const allMonitors = !root.quiet && !Config.bar.workspaces.perMonitor;
         const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
         const workspaces = Hypr.workspaces.values.filter(w => Number.isInteger(Number(w.address)) && (allMonitors || w.monitor === root.monitor) && (w.address === activeWsAddress || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
         const currentIdx = workspaces.findIndex(w => w.address === activeWsAddress);
@@ -72,8 +73,8 @@ ClipRect {
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2
 
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.full
+    color: "transparent"
+    radius: Tokens.rounding.large
 
     Item {
         anchors.fill: parent
@@ -91,7 +92,7 @@ ClipRect {
         Loader {
             asynchronous: true
             opacity: Config.bar.workspaces.occupiedBg ? 1 : 0
-            active: opacity > 0
+            active: !root.quiet && opacity > 0
 
             anchors.fill: parent
             anchors.margins: Tokens.padding.extraSmall
@@ -131,6 +132,7 @@ ClipRect {
 
                 displayType: Config.bar.workspaces.displayType
                 showWindows: Config.bar.workspaces.showWindows
+                quiet: root.quiet
                 iconRules: GlobalConfig.bar.workspaces.workspaceIcons
                 activeLabel: Config.bar.workspaces.activeLabel
                 occupiedLabel: Config.bar.workspaces.occupiedLabel
@@ -141,7 +143,7 @@ ClipRect {
         Loader {
             asynchronous: true
             opacity: Config.bar.workspaces.showUnoccupied ? 0 : 1
-            active: opacity > 0
+            active: !root.quiet && opacity > 0
 
             anchors.fill: parent
             anchors.margins: Tokens.padding.extraSmall
@@ -162,7 +164,7 @@ ClipRect {
             asynchronous: true
             anchors.left: workspaces.left
             anchors.right: workspaces.right
-            active: Config.bar.workspaces.activeIndicator
+            active: !root.quiet && Config.bar.workspaces.activeIndicator
 
             sourceComponent: ActiveIndicator {
                 activeWs: {
@@ -175,6 +177,7 @@ ClipRect {
 
         MouseArea {
             anchors.fill: workspaces
+            enabled: !root.quiet
             onClicked: event => {
                 const ws = (workspaces.itemAt(event.x, event.y) as Workspace)?.ws;
                 if (!ws)
@@ -203,7 +206,7 @@ ClipRect {
         anchors.fill: parent
 
         asynchronous: true
-        active: opacity > 0
+        active: !root.quiet && opacity > 0
         opacity: root.onSpecial ? 1 : 0
 
         sourceComponent: Item {

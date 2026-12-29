@@ -27,9 +27,9 @@ ColumnLayout {
     StyledText {
         Layout.alignment: Qt.AlignHCenter
 
-        text: Time.format("dddd • d MMM").toUpperCase()
-        color: Colours.palette.m3onSurface
-        font: Tokens.font.title.builders.medium.weight(Font.DemiBold).build()
+        text: Time.format("dddd · d MMM").toUpperCase()
+        color: Colours.palette.m3onSurfaceVariant
+        font: Tokens.font.mono.builders.small.weight(Font.Medium).letterSpacing(1.6).build()
     }
 
     ProfilePic {

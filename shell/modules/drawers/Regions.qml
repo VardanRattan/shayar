@@ -44,6 +44,9 @@ Region {
     R {
         id: sidebarRegion
 
+        y: Math.max(0, panel.y + root.borderThickness - root.win.contentItem.Tokens.rounding.large)
+        height: panel.height + root.win.contentItem.Tokens.rounding.large * 2
+
         panel: root.panels.sidebar
         x: root.win.width - width
         width: panel.width * (1 - root.panels.sidebar.offsetScale) + root.borderThickness
@@ -64,7 +67,7 @@ Region {
     R {
         panel: root.panels.utilities
         y: root.win.height - height
-        height: panel.height * (1 - root.panels.utilities.offsetScale) + root.borderThickness
+        height: panel.height * (1 - root.panels.utilities.offsetScale) + root.borderThickness + root.win.contentItem.Tokens.rounding.large
     }
 
     R {

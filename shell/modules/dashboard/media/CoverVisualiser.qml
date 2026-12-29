@@ -1,83 +1,88 @@
 pragma ComponentBehavior: Bound
-
 import QtQuick
-import QtQuick.Shapes
+import QtQuick.Layouts
 import Quickshell
-import M3Shapes
+import Quickshell.Widgets
 import Shayar
-import Shayar.Config
 import Shayar.Services
+import Shayar.Config
 import qs.components
 import qs.components.widgets
 import qs.services
 
-Item {
+PanelSurface {
     id: root
+    readonly property bool playing: visible && (Players.active?.isPlaying ?? false)
 
-    readonly property real centerX: width / 2
-    readonly property real centerY: height / 2
-    readonly property real spacing: Tokens.spacing.medium
-    readonly property real maxMagnitude: (implicitWidth - cover.implicitWidth) / 2 - spacing
+    implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
+    implicitHeight: layout.implicitHeight + root.inset * 2
 
-    ServiceRef {
-        service: Audio.cava
+    Loader {
+        active: root.playing
+        sourceComponent: ServiceRef { service: Audio.cava }
     }
 
-    Shape {
+    ColumnLayout {
+        id: layout
         anchors.fill: parent
-        asynchronous: true
-        preferredRendererType: Shape.CurveRenderer
-        data: bars.instances
-    }
+        anchors.margins: root.inset
+        spacing: Tokens.spacing.medium
 
-    Variants {
-        id: bars
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
-        model: Array.from({
-            length: GlobalConfig.services.visualiserBars
-        }, (_, i) => i)
+            ClippingRectangle {
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height, Tokens.sizes.dashboard.mediaCoverArtSize)
+                height: width
+                radius: 14
+                color: Colours.palette.m3surfaceContainerHigh
 
-        ShapePath {
-            id: bar
+                CoverArt {
+                    anchors.fill: parent
+                }
 
-            required property int modelData
-            readonly property real value: Math.max(1e-2, Math.min(1, Audio.cava.values[modelData]))
-
-            readonly property real angle: modelData * 2 * Math.PI / GlobalConfig.services.visualiserBars
-            readonly property real dist: shapeEdgeDist + value * root.maxMagnitude
-            readonly property real shapeEdgeDist: {
-                CUtils.dependency(cover.shape.rotation); // Update when shape rotation changes
-                const sDist = cover.shape.distanceAtAngle(modelData * 360 / GlobalConfig.services.visualiserBars + 90);
-                return sDist + root.spacing + strokeWidth / 2;
-            }
-            readonly property real cos: Math.cos(angle)
-            readonly property real sin: Math.sin(angle)
-
-            asynchronous: true
-            capStyle: root.Tokens.rounding.scale === 0 ? ShapePath.SquareCap : ShapePath.RoundCap
-            strokeWidth: 360 / GlobalConfig.services.visualiserBars - root.Tokens.spacing.small / 4
-            strokeColor: Colours.palette.m3primary
-
-            startX: root.centerX + shapeEdgeDist * cos
-            startY: root.centerY + shapeEdgeDist * sin
-
-            PathLine {
-                x: root.centerX + bar.dist * bar.cos
-                y: root.centerY + bar.dist * bar.sin
-            }
-
-            Behavior on strokeColor {
-                CAnim {}
+                StyledRect {
+                    anchors.fill: parent
+                    radius: 14
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.30)
+                }
             }
         }
-    }
 
-    CoverArt {
-        id: cover
+        // Compact audio visualiser strip (stays restrained when paused).
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 32
 
-        anchors.centerIn: parent
-        shape.shape: MaterialShape.Cookie9Sided
-        implicitWidth: Tokens.sizes.dashboard.mediaCoverArtSize
-        implicitHeight: Tokens.sizes.dashboard.mediaCoverArtSize
+            Row {
+                id: barsRow
+                readonly property int barCount: Math.max(8, Math.min(28, GlobalConfig.services.visualiserBars))
+                readonly property real gap: 3
+                readonly property real barW: Math.max(2, (barsRow.width - (barCount - 1) * gap) / barCount)
+
+                anchors.fill: parent
+                spacing: gap
+
+                Repeater {
+                    model: barsRow.barCount
+
+                    StyledRect {
+                        required property int index
+                        width: barsRow.barW
+                        height: root.playing
+                            ? Math.max(3, Math.round(barsRow.height * Math.min(1, Audio.cava.values[index] ?? 0)))
+                            : 3
+                        y: barsRow.height - height
+                        radius: 2
+                        color: Colours.palette.m3primary
+                        opacity: root.playing ? 0.92 : 0.25
+                    }
+                }
+            }
+        }
     }
 }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -32,10 +33,10 @@ StyledWindow {
 
     property real fsTransitionProg: hasFullscreen ? 1 : 0
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
-    readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
-    readonly property real roundingScale: (RuntimeState.gameMode && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0 ? 0 : 1) * (1 - fsTransitionProg)
-    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
-    readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
+    readonly property real borderThickness: 0
+    readonly property real roundingScale: 0
+    readonly property real shadowOpacity: 0
+    readonly property real borderLayoutThickness: 0
 
     property color surfaceColour: Colours.tPalette.m3surface
 
@@ -141,105 +142,176 @@ StyledWindow {
         }
     }
 
+    // Continuous-ruled architectural slabs: replaces the fused SDF cutout bezel.
     Item {
         anchors.fill: parent
         opacity: root.surfaceColour.a
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            blurMax: 15
-            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
-        }
 
-        BlobGroup {
-            id: blobGroup
-
+        // Left index rail background slab (hidden in fullscreen).
+        Rectangle {
+            visible: bar.shouldBeVisible
+            x: 0
+            y: 0
+            width: bar.implicitWidth
+            height: parent.height
             color: root.surfaceColour
-            smoothing: root.contentItem.Config.border.smoothing
         }
 
-        BlobInvertedRect {
-            anchors.fill: parent
-            anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
-            group: blobGroup
-            radius: Config.border.rounding * root.roundingScale
-            borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
-            borderRight: root.borderThickness - anchors.margins - root.sdfBorderOffset
-            borderTop: root.borderThickness - anchors.margins - root.sdfBorderOffset
-            borderBottom: root.borderThickness - anchors.margins - root.sdfBorderOffset
+        // Subtle matching thin frame emerging from the left rail around the screen edges.
+        Rectangle {
+            visible: bar.shouldBeVisible
+            x: bar.implicitWidth
+            y: 0
+            width: parent.width - bar.implicitWidth
+            height: 10
+            color: root.surfaceColour
+        }
+
+        Rectangle {
+            visible: bar.shouldBeVisible
+            x: bar.implicitWidth
+            y: parent.height - 10
+            width: parent.width - bar.implicitWidth
+            height: 10
+            color: root.surfaceColour
+        }
+
+        Rectangle {
+            visible: bar.shouldBeVisible
+            x: parent.width - 10
+            y: 10
+            width: 10
+            height: parent.height - 20
+            color: root.surfaceColour
+        }
+
+        // Smooth concave fillets joining the left rail and 10px outer frame seamlessly.
+        FrameCorner {
+            visible: bar.shouldBeVisible
+            x: bar.implicitWidth
+            y: 10
+            rotation: 0
+            fillColour: root.surfaceColour
+        }
+
+        FrameCorner {
+            visible: bar.shouldBeVisible
+            x: bar.implicitWidth
+            y: parent.height - 10 - size
+            rotation: 270
+            fillColour: root.surfaceColour
+        }
+
+        FrameCorner {
+            visible: bar.shouldBeVisible
+            x: parent.width - 10 - size
+            y: 10
+            rotation: 90
+            fillColour: root.surfaceColour
+        }
+
+        FrameCorner {
+            visible: bar.shouldBeVisible
+            x: parent.width - 10 - size
+            y: parent.height - 10 - size
+            rotation: 180
+            fillColour: root.surfaceColour
         }
 
         PanelBg {
             id: dashBg
-
             panel: panels.dashboard
-            deformAmount: 0.1
+            visible: panels.dashboard.visible && panels.dashboard.height > 2
         }
 
         PanelBg {
             id: launcherBg
-
             panel: panels.launcher
-            deformAmount: 0.1
+            visible: panels.launcher.visible && panels.launcher.height > 2
         }
 
         PanelBg {
             id: sessionBg
-
             panel: panels.sessionWrapper
-            deformAmount: 0.2
             x: panels.sessionWrapper.x + panels.session.x + bar.implicitWidth
             implicitWidth: panels.session.width
+            radius: 16
+            topRightRadius: 20
+            bottomRightRadius: 20
+            visible: panels.session.visible && panels.sessionWrapper.width > 2
         }
 
         PanelBg {
             id: sidebarBg
-
+            color: "transparent"
             panel: panels.sidebar
-            deformAmount: 0.03
-            implicitHeight: panel.height * (1 / rawDeformMatrix.m22) + 2
-            exclude: panels.sidebar.offsetScale > 0.08 ? [] : [utilsBg]
-            bottomLeftRadius: Math.max(0, Math.min(1, panels.sidebar.offsetScale / 0.3)) * radius
+            y: panel.y + root.borderThickness + Tokens.rounding.large
+            height: Math.max(0, panel.height - Tokens.rounding.large * 2)
+            x: root.width - width
+            radius: 16
+            topRightRadius: 0
+            bottomRightRadius: 0
+            border.width: 0
+            visible: panels.sidebar.visible && panels.sidebar.width > 2
+        }
+
+        // True concave inverted fillets curving smoothly into the right screen edge.
+        InvertedRightCorner {
+            visible: sidebarBg.visible && panels.sidebar.offsetScale < 0.5 && sidebarBg.y >= size
+            x: root.width - width
+            y: sidebarBg.y - height
+            size: Tokens.rounding.large
+            flipY: false
+            fillColour: sidebarBg.color
+        }
+
+        InvertedRightCorner {
+            visible: sidebarBg.visible && panels.sidebar.offsetScale < 0.5
+            x: root.width - width
+            y: sidebarBg.y + sidebarBg.height
+            size: Tokens.rounding.large
+            flipY: true
+            fillColour: sidebarBg.color
+        }
+
+        InvertedRightCorner {
+            visible: utilsBg.visible && !sidebarBg.visible && panels.utilities.offsetScale < 0.5 && utilsBg.y >= size
+            x: root.width - width
+            y: utilsBg.y - height
+            size: Tokens.rounding.large
+            flipY: false
+            fillColour: utilsBg.color
         }
 
         PanelBg {
             id: osdBg
-
             panel: panels.osdWrapper
-            deformAmount: 0.25
             x: panels.osdWrapper.x + panels.osd.x + bar.implicitWidth
             implicitWidth: panels.osd.width
+            visible: panels.osd.visible && panels.osdWrapper.width > 2
         }
 
         PanelBg {
             id: notifsBg
-
             panel: panels.notifications
+            visible: panels.notifications.visible && panels.notifications.height > 2 && panels.notifications.width > 2
         }
 
         PanelBg {
             id: utilsBg
-
             panel: panels.utilities
-            deformAmount: panels.sidebar.visible ? 0.1 : 0.15
-            exclude: panels.sidebar.offsetScale > 0.08 ? [] : [sidebarBg]
-            topLeftRadius: Math.max(0, Math.min(1, panels.sidebar.offsetScale / 0.3)) * radius
+            x: root.width - width
+            radius: 16
+            topRightRadius: 0
+            bottomRightRadius: 0
+            border.width: 0
+            visible: panels.utilities.visible && panels.utilities.height > 2
         }
 
         PanelBg {
             id: popoutBg
-
-            // Extra width to prevent vertical movement deformation partially detaching panel from bar
-            property real extraWidth: panels.popouts.isDetached ? 0 : 0.2
-
             panel: panels.popoutsWrapper
-            deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
-            x: panels.popoutsWrapper.x + panels.popouts.x + bar.implicitWidth - panels.popouts.width * extraWidth
-            implicitWidth: panels.popouts.width * (1 + extraWidth)
-
-            Behavior on extraWidth {
-                Anim {}
-            }
+            visible: panels.popoutsWrapper.width > 2 && panels.popoutsWrapper.height > 2
         }
     }
 
@@ -307,11 +379,10 @@ StyledWindow {
 
     Loader {
         anchors.fill: parent
-        asynchronous: true
-        active: Config.border.screenRounding * root.roundingScale > 0
+        active: false
 
         sourceComponent: ScreenCorners {
-            radius: Config.border.screenRounding * root.roundingScale
+            radius: 0
         }
     }
 
@@ -339,16 +410,80 @@ StyledWindow {
         component: panels
     }
 
-    component PanelBg: BlobRect {
+    component PanelBg: Rectangle {
         required property Item panel
-        property real deformAmount: 0.15
+        property real deformAmount: 0
+        readonly property matrix4x4 rawDeformMatrix: Qt.matrix4x4()
+        readonly property matrix4x4 deformMatrix: Qt.matrix4x4()
 
-        group: blobGroup
         x: panel.x + bar.implicitWidth
         y: panel.y + root.borderThickness
+        width: panel.width
+        height: panel.height
         implicitWidth: panel.width
         implicitHeight: panel.height
-        radius: Tokens.rounding.extraLarge
-        deformScale: (deformAmount * Config.appearance.deformScale) / 10000
+        radius: 14
+        color: Qt.alpha(root.surfaceColour, 0.78)
+        border.width: 1
+        border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.34)
+    }
+
+    component InvertedRightCorner: Shape {
+        property real size: 18
+        property bool flipY: false
+        property color fillColour: Qt.alpha(root.surfaceColour, 0.78)
+
+        implicitWidth: size
+        implicitHeight: size
+        width: size
+        height: size
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillColor: fillColour
+            startX: size
+            startY: flipY ? size : 0
+
+            PathLine { x: size; y: flipY ? 0 : size }
+            PathLine { x: 0; y: flipY ? 0 : size }
+            PathArc {
+                x: size
+                y: flipY ? size : 0
+                radiusX: size
+                radiusY: size
+                direction: flipY ? PathArc.Clockwise : PathArc.Counterclockwise
+            }
+        }
+    }
+
+    component FrameCorner: Shape {
+        property real size: 16
+        property color fillColour: root.surfaceColour
+
+        implicitWidth: size
+        implicitHeight: size
+        width: size
+        height: size
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillColor: fillColour
+            startX: 0
+            startY: 0
+
+            PathLine { x: size; y: 0 }
+            PathArc {
+                x: 0
+                y: size
+                radiusX: size
+                radiusY: size
+                direction: PathArc.Counterclockwise
+            }
+            PathLine { x: 0; y: 0 }
+        }
     }
 }

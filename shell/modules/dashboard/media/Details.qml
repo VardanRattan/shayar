@@ -36,12 +36,52 @@ ColumnLayout {
         onTriggered: Players.active?.positionChanged()
     }
 
-    StyledText {
+    Item {
+        id: detailTitleWrap
         Layout.fillWidth: true
-        text: Players.active?.trackTitle ?? ""
-        font: Tokens.font.title.large
-        elide: Text.ElideRight
-        animate: true
+        implicitHeight: detailTitle.implicitHeight
+        clip: true
+
+        readonly property bool overflows: detailTitleMetrics.width > width
+        readonly property real maxShift: Math.max(0, detailTitleMetrics.width - width + 12)
+
+        TextMetrics {
+            id: detailTitleMetrics
+            font: detailTitle.font
+            text: detailTitle.text
+        }
+
+        StyledText {
+            id: detailTitle
+            width: detailTitleHover.hovered && detailTitleWrap.overflows ? detailTitleMetrics.width + 12 : detailTitleWrap.width
+            text: Players.active?.trackTitle ?? ""
+            font: Tokens.font.title.large
+            elide: detailTitleHover.hovered && detailTitleWrap.overflows ? Text.ElideNone : Text.ElideRight
+            animate: !detailTitleHover.hovered
+
+            SequentialAnimation on x {
+                running: detailTitleHover.hovered && detailTitleWrap.overflows
+                loops: Animation.Infinite
+                onRunningChanged: if (!running) detailTitle.x = 0
+
+                PauseAnimation { duration: 350 }
+                NumberAnimation {
+                    to: -detailTitleWrap.maxShift
+                    duration: Math.max(900, detailTitleWrap.maxShift * 26)
+                    easing.type: Easing.InOutSine
+                }
+                PauseAnimation { duration: 700 }
+                NumberAnimation {
+                    to: 0
+                    duration: Math.max(600, detailTitleWrap.maxShift * 16)
+                    easing.type: Easing.InOutSine
+                }
+            }
+        }
+
+        HoverHandler {
+            id: detailTitleHover
+        }
     }
 
     StyledText {

@@ -65,12 +65,10 @@ for drawer in launcher dashboard utilities sidebar session osd; do
     echo "PASS $drawer"
 done
 timeout 4 notify-send -t 0 "Shayar notification test"
-for attempt in {1..40}; do
-    if grep -q 'Shayar notification test' .local/state/caelestia/notifs.json 2>/dev/null; then break; fi
-    sleep .1
-done
-grep -q 'Shayar notification test' .local/state/caelestia/notifs.json
-echo "PASS notification storage"
+sleep .5
+[[ $(timeout 4 qs ipc --pid "$shell_pid" call notifs count) == 1 ]]
+[[ ! -e .local/state/caelestia/notifs.json ]]
+echo "PASS session-only notifications"
 timeout 4 qs ipc --pid "$shell_pid" call nexus open
 sleep 1
 timeout 4 grim nexus.png

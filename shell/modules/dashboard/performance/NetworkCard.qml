@@ -7,14 +7,12 @@ import Shayar.Services
 import qs.components
 import qs.services
 
-StyledRect {
+PanelSurface {
     id: root
-
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.extraLarge
 
     implicitWidth: Tokens.sizes.dashboard.perfNetworkCardWidth
     implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight
+    clip: true
 
     ServiceRef {
         service: NetworkUsage
@@ -24,8 +22,7 @@ StyledRect {
         id: layout
 
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
-        anchors.bottomMargin: Tokens.padding.medium
+        anchors.margins: root.inset
         spacing: 0
 
         RowLayout {
@@ -39,31 +36,39 @@ StyledRect {
 
             StyledText {
                 text: Tr.tr("Network")
-                font: Tokens.font.title.medium
+                font: Tokens.font.title.small
+                color: Colours.palette.m3onSurface
             }
         }
 
-        // Sparkline graph
-        Item {
-            Layout.topMargin: Tokens.spacing.medium
+        // Sparkline graph inside a recessed, clipped well with clean baseline.
+        StyledRect {
+            Layout.topMargin: Tokens.spacing.small
             Layout.bottomMargin: Tokens.spacing.small
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 68
+            radius: 8
+            color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.55)
+            border.width: 1
+            border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.24)
+            clip: true
 
             SparklineItem {
                 id: sparkline
 
-                property real targetMax: 1024
+                property real targetMax: Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024)
                 property real smoothMax: targetMax
 
                 anchors.fill: parent
+                anchors.margins: 8
                 line1: NetworkUsage.uploadBuffer
                 line1Color: Colours.palette.m3secondary
-                line1FillAlpha: 0.15
+                line1FillAlpha: 0.18
                 line2: NetworkUsage.downloadBuffer
                 line2Color: Colours.palette.m3tertiary
-                line2FillAlpha: 0.2
-                maxValue: smoothMax
+                line2FillAlpha: 0.26
+                maxValue: Math.max(1024, smoothMax * 1.15)
                 historyLength: NetworkUsage.historyLength
 
                 Connections {
@@ -73,6 +78,14 @@ StyledRect {
                     }
 
                     target: NetworkUsage.downloadBuffer
+                }
+
+                Connections {
+                    function onValuesChanged(): void {
+                        sparkline.targetMax = Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024);
+                    }
+
+                    target: NetworkUsage.uploadBuffer
                 }
 
                 NumberAnimation {
@@ -95,8 +108,8 @@ StyledRect {
             StyledText {
                 anchors.centerIn: parent
                 text: Tr.tr("Collecting data...")
-                font: Tokens.font.body.small
-                color: Colours.palette.m3outline
+                font: Tokens.font.mono.builders.small.scale(0.88).build()
+                color: Colours.palette.m3onSurfaceVariant
                 visible: NetworkUsage.downloadBuffer.count < 2
             }
         }
@@ -114,7 +127,7 @@ StyledRect {
 
             StyledText {
                 text: Tr.trCtx("Download", "network throughput")
-                font: Tokens.font.body.small
+                font: Tokens.font.mono.small
                 color: Colours.palette.m3onSurfaceVariant
             }
 
@@ -124,7 +137,7 @@ StyledRect {
 
             StyledText {
                 text: Units.formatBytes(NetworkUsage.downloadSpeed ?? 0, true)
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+                font: Tokens.font.mono.small
                 color: Colours.palette.m3tertiary
             }
         }
@@ -142,7 +155,7 @@ StyledRect {
 
             StyledText {
                 text: Tr.trCtx("Upload", "network throughput")
-                font: Tokens.font.body.small
+                font: Tokens.font.mono.small
                 color: Colours.palette.m3onSurfaceVariant
             }
 
@@ -152,7 +165,7 @@ StyledRect {
 
             StyledText {
                 text: Units.formatBytes(NetworkUsage.uploadSpeed ?? 0, true)
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+                font: Tokens.font.mono.small
                 color: Colours.palette.m3secondary
             }
         }
@@ -170,7 +183,7 @@ StyledRect {
 
             StyledText {
                 text: Tr.trCtx("Total", "total network data transferred")
-                font: Tokens.font.body.small
+                font: Tokens.font.mono.small
                 color: Colours.palette.m3onSurfaceVariant
             }
 
@@ -185,7 +198,7 @@ StyledRect {
                     // TRANSLATORS: %1 = downloaded total, %2 = uploaded total
                     return Tr.tr("↓%1 ↑%2").arg(downText).arg(upText);
                 }
-                font: Tokens.font.body.small
+                font: Tokens.font.mono.small
                 color: Colours.palette.m3onSurfaceVariant
             }
         }

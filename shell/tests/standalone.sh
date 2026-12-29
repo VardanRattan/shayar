@@ -2,6 +2,11 @@
 # Run in a read-only mount namespace with the packaged shell and CLI masked.
 set -euo pipefail
 repo=$(realpath "$(dirname "$0")/../..")
+preview=0
+if [[ ${1:-} == --preview ]]; then
+    preview=1
+    shift
+fi
 if [[ ${1:-} == --package-root ]]; then
     package=$(realpath -e "${2:?supply the extracted package root}")
     stage=/usr/lib/shayar-shell
@@ -18,6 +23,13 @@ done
 if [[ -e /usr/bin/caelestia ]]; then args+=(--ro-bind /dev/null /usr/bin/caelestia); fi
 work=$(mktemp -d /tmp/sh.XXXXXX)
 args+=(--tmpfs /tmp --bind "$work" "$work")
+if [[ $preview == 1 ]]; then
+    socket=${WAYLAND_DISPLAY:?Run the preview from a Wayland session}
+    [[ $socket == /* ]] || socket="$XDG_RUNTIME_DIR/$socket"
+    [[ -S $socket && -z ${package:-} ]]
+    mkdir -m700 "$work/run"
+    args+=(--ro-bind "$socket" "$work/run/host-display" --setenv SHAYAR_PREVIEW 1)
+fi
 for path in "$repo" "$stage" "${WESTON_PREFIX:-}" "${NIRI_BIN:-}"; do
     if [[ $path == /tmp/* ]]; then args+=(--ro-bind "$path" "$path"); fi
 done

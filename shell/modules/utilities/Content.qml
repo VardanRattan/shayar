@@ -5,18 +5,21 @@ import QtQuick.Layouts
 import Shayar.Config
 import qs.components
 import qs.modules.bar.popouts as BarPopouts
+import qs.modules.sidebar as Sidebar
 import qs.modules.utilities.cards
+import qs.services
 
 Item {
     id: root
 
     required property var props
+    required property Sidebar.Props notifProps
     required property ScreenState screenState
     required property BarPopouts.Wrapper popouts
     required property matrix4x4 deformMatrix
 
-    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
-    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
+    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0) + (notifsCard.visible ? 1 : 0)
+    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + (notifsCard.visible ? notifsCard.implicitHeight : 0) + layout.spacing * Math.max(0, enabledCards - 1)
 
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
@@ -25,7 +28,22 @@ Item {
         id: layout
 
         anchors.fill: parent
-        spacing: Tokens.spacing.medium
+        spacing: Tokens.spacing.small
+
+        Loader {
+            id: toggles
+
+            Layout.fillWidth: true
+            active: Config.utilities.cards.quickToggles
+            visible: active
+
+            sourceComponent: Toggles {
+                objectName: "utilitiesQuickToggles"
+
+                screenState: root.screenState
+                popouts: root.popouts
+            }
+        }
 
         Loader {
             id: idleInhibit
@@ -55,18 +73,22 @@ Item {
             }
         }
 
-        Loader {
-            id: toggles
+        // Merged Notifications panel sitting directly below Recorder inside the right-side drawer.
+        PanelSurface {
+            id: notifsCard
+
+            readonly property bool hasNotifs: Notifs.notClosed.length > 0
 
             Layout.fillWidth: true
-            active: Config.utilities.cards.quickToggles
-            visible: active
+            visible: !root.screenState.sidebar
+            implicitHeight: hasNotifs ? 290 : 230
+            clip: true
 
-            sourceComponent: Toggles {
-                objectName: "utilitiesQuickToggles"
-
+            Sidebar.NotifDock {
+                objectName: "utilitiesNotifications"
+                anchors.margins: notifsCard.inset
+                props: root.notifProps
                 screenState: root.screenState
-                popouts: root.popouts
             }
         }
     }

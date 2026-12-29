@@ -3,45 +3,32 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import M3Shapes
 import Shayar.Config
 import Shayar.I18n
 import Shayar.Services
 import qs.components
 import qs.components.controls
-import qs.components.effects
 import qs.components.widgets
 import qs.services
 import qs.utils
 
-StyledRect {
+PanelSurface {
     id: root
 
     readonly property bool sessionControlsShown: GlobalConfig.lock.enableSessionControls && hover.hovered
     readonly property real fontScale: {
-        const diff = width / 391 - 1; // 391 is the width at 1080 height screen
+        const diff = width / 391 - 1;
         return 1 + Math.pow(Math.abs(diff), 0.8) * Math.sign(diff);
     }
 
-    implicitHeight: layout.implicitHeight + Tokens.padding.large * 2
-    radius: Tokens.rounding.extraLarge
-    color: Colours.tPalette.m3surfaceContainer
+    implicitHeight: layout.implicitHeight + root.inset * 2
 
-    ServiceRef {
-        service: Cpu
-    }
-
-    ServiceRef {
-        service: Memory
-    }
-
-    ServiceRef {
-        service: Storage
-    }
+    ServiceRef { service: Cpu }
+    ServiceRef { service: Memory }
+    ServiceRef { service: Storage }
 
     HoverHandler {
         id: hover
-
         enabled: GlobalConfig.lock.enableSessionControls
     }
 
@@ -51,26 +38,18 @@ StyledRect {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Tokens.padding.large
+            anchors.margins: root.inset
 
             Translate {
                 id: resourcesTranslate
-
                 y: root.sessionControlsShown ? root.height : 0
-
-                Behavior on y {
-                    Anim {}
-                }
+                Behavior on y { Anim {} }
             }
 
             Translate {
                 id: buttonsTranslate
-
                 y: root.sessionControlsShown ? 0 : -root.height
-
-                Behavior on y {
-                    Anim {}
-                }
+                Behavior on y { Anim {} }
             }
 
             RowLayout {
@@ -78,72 +57,34 @@ StyledRect {
 
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Tokens.spacing.large
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.spacing.medium
 
                 transform: resourcesTranslate
                 opacity: root.sessionControlsShown ? 0 : 1
+                Behavior on opacity { Anim {} }
 
-                Behavior on opacity {
-                    Anim {}
-                }
-
-                Resource {
-                    id: cpu
-
+                RingMeter {
                     icon: "memory"
-                    value: Strings.percentOne(Cpu.percentage)
-                    fillValue: Cpu.percentage
-                    colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3primaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
-                    shape: MaterialShape.Pentagon
-
-                    MaterialShape {
-                        x: cpu.mShape.pointAtAngle(45).x - implicitSize / 2 + Tokens.padding.medium
-                        y: Math.max(cpu.mShape.pointAtAngle(45).y - implicitSize / 2, 1 - Tokens.padding.large)
-
-                        shape: Cpu.temperature > 90 ? MaterialShape.SoftBurst : MaterialShape.Circle
-                        color: Cpu.temperature > 90 ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
-                        implicitSize: {
-                            const size = Math.round(tempLabel.implicitHeight * 2);
-                            return size % 2 === 0 ? size : size + 1; // Ensure even size so center works properly
-                        }
-
-                        Behavior on color {
-                            CAnim {}
-                        }
-
-                        StyledText {
-                            id: tempLabel
-
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.04)
-
-                            text: Units.formatSensorTemp(Cpu.temperature)
-                            color: Cpu.temperature > 90 ? Colours.palette.m3onErrorContainer : Colours.palette.m3secondary
-                            font: Tokens.font.title.builders.medium.scale(cpu.width / 112).width(50).build()
-                        }
-                    }
+                    label: "CPU"
+                    subLabel: isNaN(Cpu.temperature) ? "" : Units.formatSensorTemp(Cpu.temperature)
+                    value: Cpu.percentage
+                    accent: Colours.palette.m3primary
+                    alert: Cpu.temperature > 90
                 }
 
-                Resource {
+                RingMeter {
                     icon: "memory_alt"
-                    value: Strings.percentOne(Memory.percentage)
-                    fillValue: Memory.percentage
-                    colour: Colours.palette.m3tertiary
-                    shapeColour: Colours.palette.m3onTertiary
-                    fillColour: Qt.alpha(Colours.palette.m3tertiary, 0.3)
-                    shape: MaterialShape.Slanted
+                    label: "MEM"
+                    value: Memory.percentage
+                    accent: Colours.palette.m3tertiary
                 }
 
-                Resource {
-                    icon: "hard_disk"
-                    value: Strings.percentOne(Storage.percentage)
-                    fillValue: Storage.percentage
-                    colour: Colours.palette.m3secondary
-                    shapeColour: Colours.palette.m3secondaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.4)
-                    shape: MaterialShape.Gem
+                RingMeter {
+                    icon: "hard_drive"
+                    label: "DISK"
+                    value: Storage.percentage
+                    accent: Colours.palette.m3secondary
                 }
             }
 
@@ -153,15 +94,11 @@ StyledRect {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.large
+                spacing: Tokens.spacing.medium
 
                 transform: buttonsTranslate
                 opacity: root.sessionControlsShown ? 1 : 0
-
-                Behavior on opacity {
-                    Anim {}
-                }
+                Behavior on opacity { Anim {} }
 
                 SessionButton {
                     icon: Config.session.icons.logout
@@ -184,8 +121,6 @@ StyledRect {
     }
 
     component SessionButton: IconButton {
-        id: button
-
         required property list<string> command
 
         function exec(): void {
@@ -194,88 +129,66 @@ StyledRect {
         }
 
         Layout.fillWidth: true
-        Layout.preferredHeight: width
+        Layout.preferredHeight: Math.min(72, width)
 
         inactiveColour: activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainerHigh
         inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
-        radius: pressed ? Tokens.rounding.medium : activeFocus ? Tokens.rounding.extraLarge : Tokens.rounding.largeIncreased
-        font: Tokens.font.icon.builders.large.scale(root.fontScale * 1.3).build()
+        radius: 10
+        font: Tokens.font.icon.large
         onClicked: exec()
     }
 
-    component Resource: Item {
-        id: res
+    component RingMeter: ColumnLayout {
+        id: meter
 
         required property string icon
-        required property string value
-        required property color colour
-        required property color shapeColour
-        property color fillColour
-        property real fillValue: -1
-        property alias shape: shape.shape
-        readonly property alias mShape: shape
+        required property string label
+        required property real value
+        required property color accent
+        property string subLabel: ""
+        property bool alert: false
 
         Layout.fillWidth: true
-        implicitHeight: width
+        spacing: 6
 
-        Behavior on shapeColour {
-            CAnim {}
-        }
+        CircularProgress {
+            Layout.alignment: Qt.AlignHCenter
+            implicitSize: Math.max(68, Math.min(92, Math.round(root.width * 0.24)))
+            strokeWidth: 4
+            startAngle: -225
+            sweepAngle: 270
+            fgColour: meter.alert ? Colours.palette.m3error : meter.accent
+            value: isNaN(meter.value) ? 0 : Math.max(0, Math.min(1, meter.value))
 
-        MaterialShape {
-            id: shape
-
-            implicitSize: res.width
-            color: Qt.alpha(res.shapeColour, 1)
-            opacity: res.shapeColour.a
-            layer.enabled: true
-        }
-
-        Loader {
-            id: fillLoader
-
-            anchors.fill: shape
-            active: res.fillValue >= 0
-            asynchronous: true
-
-            layer.enabled: active
-            layer.effect: Mask {
-                maskSource: shape
+            Behavior on clampedVal {
+                Anim {}
             }
 
-            sourceComponent: Item {
-                WavyTopRect {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 0
 
-                    implicitHeight: shape.implicitSize * res.fillValue
-                    color: res.fillColour
+                MaterialIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: meter.icon
+                    color: meter.alert ? Colours.palette.m3error : meter.accent
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: isNaN(meter.value) ? "—" : Strings.percentOne(meter.value)
+                    font: Tokens.font.mono.builders.small.weight(Font.DemiBold).build()
+                    color: Colours.palette.m3onSurface
                 }
             }
         }
 
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: -Tokens.spacing.extraSmall
-
-            MaterialIcon {
-                Layout.alignment: Qt.AlignHCenter
-                text: res.icon
-                color: Colours.palette.m3secondary
-                fontStyle: Tokens.font.icon.builders.medium.scale(root.fontScale).build()
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: res.value
-                color: res.colour
-                font: Tokens.font.headline.builders.large.scale(root.fontScale).width(50).build()
-            }
-        }
-
-        Behavior on fillValue {
-            Anim {}
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: meter.subLabel ? `${meter.label} · ${meter.subLabel}` : meter.label
+            font: Tokens.font.mono.builders.small.scale(0.84).letterSpacing(0.8).build()
+            color: meter.alert ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
         }
     }
 }

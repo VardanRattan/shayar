@@ -1,4 +1,6 @@
+import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Shayar.Config
 import qs.components
 import qs.components.filedialog
@@ -11,94 +13,74 @@ GridLayout {
     required property ScreenState screenState
     required property FileDialog facePicker
 
-    rowSpacing: Tokens.spacing.medium
-    columnSpacing: Tokens.spacing.medium
+    // Solid elevated inner tiles inside the translucent glassy outer drawer slab.
+    rowSpacing: Tokens.spacing.small
+    columnSpacing: Tokens.spacing.small
 
-    Rect {
-        Layout.column: 2
-        Layout.columnSpan: 3
-        Layout.preferredWidth: Tokens.sizes.dashboard.userWidth
-        Layout.fillHeight: true
+    readonly property real availableWidth: screenState.modelData.width
+        - Tokens.sizes.bar.innerWidth - Tokens.padding.extraLarge * 4
+    readonly property real baseWidth: clock.implicitWidth + calendar.implicitWidth + columnSpacing
+    readonly property bool showResources: availableWidth >= baseWidth + resources.implicitWidth + columnSpacing
+    readonly property bool showMedia: showResources && availableWidth >= baseWidth + resources.implicitWidth
+        + Tokens.sizes.dashboard.mediaWidth + columnSpacing * 2
 
-        radius: Tokens.rounding.extraLarge
+    PanelSurface {
+        Layout.row: 0
+        Layout.column: 0
+        Layout.columnSpan: root.showResources ? 3 : 2
+        Layout.fillWidth: true
+        Layout.preferredHeight: account.implicitHeight + Tokens.padding.large * 2
 
         User {
-            id: user
-
+            id: account
             screenState: root.screenState
             facePicker: root.facePicker
         }
     }
 
-    Rect {
-        Layout.row: 0
-        Layout.columnSpan: 2
-        Layout.preferredWidth: Tokens.sizes.dashboard.weatherWidth
-        Layout.preferredHeight: weather.implicitHeight
-
-        radius: Tokens.rounding.extraLarge * 1.5
-
-        SmallWeather {
-            id: weather
-        }
-    }
-
-    Rect {
+    PanelSurface {
         Layout.row: 1
-        Layout.preferredWidth: dateTime.implicitWidth
+        Layout.column: 0
+        Layout.preferredWidth: clock.implicitWidth
         Layout.fillHeight: true
 
-        radius: Tokens.rounding.large
-
-        DateTime {
-            id: dateTime
-        }
+        DateTime { id: clock }
     }
 
-    Rect {
+    PanelSurface {
         Layout.row: 1
         Layout.column: 1
-        Layout.columnSpan: 3
-        Layout.fillWidth: true
+        Layout.preferredWidth: calendar.implicitWidth
         Layout.preferredHeight: calendar.implicitHeight
-
-        radius: Tokens.rounding.extraLarge
 
         Calendar {
             id: calendar
-
             screenState: root.screenState
         }
     }
 
-    Rect {
+    PanelSurface {
+        visible: root.showResources
         Layout.row: 1
-        Layout.column: 4
+        Layout.column: 2
         Layout.preferredWidth: resources.implicitWidth
         Layout.fillHeight: true
 
-        radius: Tokens.rounding.large
-
-        Resources {
-            id: resources
-        }
+        Resources { id: resources }
     }
 
-    Rect {
+    PanelSurface {
+        visible: root.showMedia
         Layout.row: 0
-        Layout.column: 5
+        Layout.column: 3
         Layout.rowSpan: 2
-        Layout.preferredWidth: media.implicitWidth
+        Layout.preferredWidth: Tokens.sizes.dashboard.mediaWidth
         Layout.fillHeight: true
 
-        radius: Tokens.rounding.extraLarge * 2
-
-        Media {
-            id: media
+        Loader {
+            anchors.fill: parent
+            active: root.showMedia
+            sourceComponent: Media {}
         }
-    }
-
-    component Rect: StyledRect {
-        color: Colours.tPalette.m3surfaceContainer
     }
 }

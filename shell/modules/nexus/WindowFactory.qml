@@ -11,6 +11,10 @@ import qs.modules.nexus
 Singleton {
     id: root
 
+    function openDisplays(): void {
+        create(null, {initialPage: PageRegistry.indexFor("displays")});
+    }
+
     function create(parent: Item, props: var): void {
         nexusComp.createObject(parent ?? dummy, props);
     }
@@ -24,6 +28,7 @@ Singleton {
 
         FloatingWindow {
             id: win
+            property int initialPage
 
             color: Colours.tPalette.m3surface
             surfaceFormat.opaque: false
@@ -42,7 +47,7 @@ Singleton {
             contentItem.Config.screen: screen.name
             contentItem.Tokens.screen: screen.name
 
-            title: Tr.tr("Nexus — %1").arg(PageRegistry.pages[nexus.nState.currentPageIdx].label)
+            title: Tr.tr("Shayar — %1").arg(PageRegistry.pages[nexus.nState.currentPageIdx].label)
 
             Nexus {
                 id: nexus
@@ -50,6 +55,7 @@ Singleton {
                 anchors.fill: parent
                 nState.screen: win.screen
                 nState.isWindow: true
+                nState.currentPageIdx: win.initialPage
                 onClose: win.destroy()
             }
 

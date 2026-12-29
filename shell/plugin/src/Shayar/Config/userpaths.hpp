@@ -17,10 +17,10 @@ class UserPaths : public settings::ObjectNode {
         QString, wallpaperDir, QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + u"/Wallpapers"_s)
     CONFIG_GLOBAL_PROPERTY(
         QString, lyricsDir, QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + u"/Lyrics/"_s)
-    CONFIG_PROPERTY(QString, sessionGif, u"root:/assets/kurukuru.gif"_s)
+    CONFIG_PROPERTY(QString, sessionGif, u"root:/assets/shayar-mascot.svg"_s)
     CONFIG_PROPERTY(QString, mediaGif, u"root:/assets/bongocat.gif"_s)
-    CONFIG_PROPERTY(QString, noNotifsPic, u"root:/assets/dino.png"_s)
-    CONFIG_PROPERTY(QString, lockNoNotifsPic, u"root:/assets/dino.png"_s)
+    CONFIG_PROPERTY(QString, noNotifsPic, u"root:/assets/shayar-quill.svg"_s)
+    CONFIG_PROPERTY(QString, lockNoNotifsPic, u"root:/assets/shayar-quill.svg"_s)
 };
 
 } // namespace shayar::shell::config

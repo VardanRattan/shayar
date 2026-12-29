@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 import Shayar.Config
+import Shayar.I18n
 import qs.components
 import qs.components.effects
 import qs.services
@@ -18,21 +19,16 @@ StyledRect {
     required property Flickable container
     required property ScreenState screenState
 
-    readonly property list<var> notifs: Notifs.list.filter(n => n.appName === modelData)
-    readonly property list<var> activeNotifs: notifs.filter(n => !n.closed)
+    readonly property var group: Notifs.groups.get(modelData)
+    readonly property list<var> notifs: group?.all ?? []
+    readonly property list<var> activeNotifs: group?.active ?? []
     readonly property int notifCount: activeNotifs.length
-    readonly property string image: activeNotifs.find(n => n.image.length > 0)?.image ?? ""
-    readonly property string appIcon: activeNotifs.find(n => n.appIcon.length > 0)?.appIcon ?? ""
-    readonly property int urgency: {
-        if (activeNotifs.find(n => n.urgency === NotificationUrgency.Critical))
-            return NotificationUrgency.Critical;
-        if (activeNotifs.find(n => n.urgency === NotificationUrgency.Normal))
-            return NotificationUrgency.Normal;
-        return NotificationUrgency.Low;
-    }
+    readonly property string image: group?.image ?? ""
+    readonly property string appIcon: group?.appIcon ?? ""
+    readonly property int urgency: group?.urgency ?? NotificationUrgency.Low
 
     readonly property int nonAnimHeight: {
-        const headerHeight = header.implicitHeight + (root.expanded ? Math.round(Tokens.spacing.extraSmall) : 0);
+        const headerHeight = header.implicitHeight + Math.round(Tokens.spacing.small);
         const columnHeight = headerHeight + notifList.layoutHeight;
         return Math.round(Math.max(TokenConfig.sizes.notifs.image, columnHeight) + Tokens.padding.medium * 2);
     }
@@ -58,7 +54,9 @@ StyledRect {
 
     clip: true
     radius: Tokens.rounding.large
-    color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+    color: Colours.tPalette.m3surfaceContainerHigh
+    border.width: PanelTokens.values.border_width ?? 0
+    border.color: Colours.palette.m3outlineVariant
 
     Behavior on implicitHeight {
         Anim {}
@@ -102,7 +100,7 @@ StyledRect {
                 ColouredIcon {
                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
                     source: Quickshell.iconPath(root.appIcon)
-                    colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                    colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer
                     layer.enabled: root.appIcon.endsWith("symbolic")
                 }
             }
@@ -112,14 +110,14 @@ StyledRect {
 
                 MaterialIcon {
                     text: Icons.getNotifIcon(root.activeNotifs[0]?.summary, root.urgency)
-                    color: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                    color: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer
                     fontStyle: Tokens.font.icon.medium
                 }
             }
 
             ClipRect {
                 anchors.fill: parent
-                color: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3error : root.urgency === NotificationUrgency.Low ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 3) : Colours.palette.m3secondaryContainer
+                color: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3error : root.urgency === NotificationUrgency.Low ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3primaryContainer
                 radius: Tokens.rounding.full
 
                 Loader {
@@ -147,7 +145,7 @@ StyledRect {
                         anchors.centerIn: parent
                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
                         source: Quickshell.iconPath(root.appIcon)
-                        colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                        colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer
                         layer.enabled: root.appIcon.endsWith("symbolic")
                     }
                 }
@@ -158,7 +156,7 @@ StyledRect {
             id: column
 
             Layout.fillWidth: true
-            spacing: root.expanded ? Math.round(Tokens.spacing.extraSmall) : 0
+            spacing: Math.round(Tokens.spacing.small)
 
             Behavior on spacing {
                 Anim {}
@@ -173,16 +171,16 @@ StyledRect {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.modelData
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.body.small
+                    text: root.modelData || Tr.tr("Unknown sender")
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.title.small
                     elide: Text.ElideRight
                 }
 
                 StyledText {
                     animate: true
                     text: root.activeNotifs[0]?.timeStr ?? ""
-                    color: Colours.palette.m3outline
+                    color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.small
                 }
 

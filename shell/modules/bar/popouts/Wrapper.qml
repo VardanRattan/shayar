@@ -97,7 +97,7 @@ Item {
     }
 
     Binding {
-        when: root.isDetached || (root.hasCurrent && root.currentName === "wirelesspassword")
+        when: root.isDetached || (root.hasCurrent && ["network", "bluetooth", "wirelesspassword"].includes(root.currentName))
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"
@@ -144,7 +144,7 @@ Item {
                 anchors.fill: parent
                 nState.screen: root.screen
                 nState.animatingContainer: nexus.opacity < 1
-                nState.currentPageIdx: ["appearance", "network", "bluetooth", "audio"].indexOf(root.queuedMode)
+                nState.currentPageIdx: PageRegistry.indexFor(root.queuedMode)
                 onClose: root.close()
             }
         }

@@ -94,6 +94,7 @@ Item {
         sourceComponent: Content {
             implicitWidth: root.implicitWidth - root.totalPadding
             props: root.props
+            notifProps: root.sidebar.props
             screenState: root.screenState
             popouts: root.popouts
             deformMatrix: root.deformMatrix

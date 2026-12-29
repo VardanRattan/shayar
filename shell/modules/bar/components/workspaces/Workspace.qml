@@ -23,15 +23,15 @@ Item {
     required property int displayType
     required property bool showWindows
     required property var iconRules
+    property bool quiet: false
     property string activeLabel
     property string occupiedLabel
     property string label
 
     readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
     readonly property bool isOccupied: toplevels.length > 0
-    readonly property bool hasWindows: isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0
+    readonly property bool hasWindows: !quiet && isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0
     readonly property bool focused: !!ws && activeWsAddress === ws
-    readonly property list<int> focusedShapeList: [MaterialShape.Slanted, MaterialShape.Oval, MaterialShape.Pill, MaterialShape.Triangle, MaterialShape.Arrow, MaterialShape.Diamond, MaterialShape.Pentagon, MaterialShape.Gem, MaterialShape.VerySunny, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.Cookie7Sided, MaterialShape.Cookie9Sided, MaterialShape.Cookie12Sided, MaterialShape.Clover4Leaf, MaterialShape.SoftBurst, MaterialShape.Ghostish]
 
     property color offMonitorColour: Colours.palette.m3outlineVariant
     readonly property bool onOtherMonitor: {
@@ -43,8 +43,17 @@ Item {
     readonly property color fgColour: {
         if (onOtherMonitor)
             return offMonitorColour;
+        if (quiet) {
+            if (focused)
+                return Colours.palette.m3primary;
+            if (isOccupied)
+                return Colours.palette.m3onSurfaceVariant;
+            return Colours.layer(Colours.palette.m3outlineVariant, 2);
+        }
         if (focused || isOccupied || Config.bar.workspaces.occupiedBg)
-            return Colours.palette.m3onSurface;
+            return focused && Config.bar.workspaces.activeIndicator
+                ? Colours.palette.m3onPrimary
+                : Colours.palette.m3onSurface;
         return Colours.layer(Colours.palette.m3outlineVariant, 2);
     }
 
@@ -53,8 +62,8 @@ Item {
         if (!shape)
             return;
 
-        if (focused)
-            shape.shape = focusedShapeList[Math.floor(Math.random() * focusedShapeList.length)];
+        if (quiet || focused)
+            shape.shape = MaterialShape.Circle;
         else
             shape.shape = Qt.binding(() => isOccupied ? MaterialShape.Square : MaterialShape.Circle);
     }
@@ -66,6 +75,7 @@ Item {
     opacity: LazyListView.removing || LazyListView.adding ? 0 : 1
 
     onFocusedChanged: updateShape()
+    onQuietChanged: updateShape()
     Component.onCompleted: updateShape()
 
     Behavior on LazyListView.visibleHeight {
@@ -88,9 +98,9 @@ Item {
         id: shapeComponent
 
         MaterialShape {
-            implicitSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            implicitSize: root.quiet ? Tokens.padding.large : Tokens.sizes.bar.innerWidth - Tokens.padding.small
 
-            color: root.fgColour
+            color: root.focused ? "transparent" : root.fgColour
             scale: root.focused ? 2 / 3 : root.isOccupied ? 1 / 3 : 1 / 4
 
             animationEasing: Tokens.anim.expressiveDefaultSpatial
@@ -102,6 +112,17 @@ Item {
 
             Behavior on scale {
                 Anim {}
+            }
+
+            StyledRect {
+                anchors.fill: parent
+                visible: root.focused
+                radius: Tokens.rounding.full
+                color: "transparent"
+                border.width: Math.max(1, Tokens.padding.extraSmall / 2)
+                border.color: root.quiet || !Config.bar.workspaces.activeIndicator
+                    ? Colours.palette.m3primary
+                    : Colours.palette.m3onPrimary
             }
         }
     }
@@ -182,8 +203,10 @@ Item {
             id: indicator
 
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            Layout.preferredHeight: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            Layout.preferredHeight: root.quiet ? Tokens.padding.large : Tokens.sizes.bar.innerWidth - Tokens.padding.small
             sourceComponent: {
+                if (root.quiet)
+                    return shapeComponent;
                 if (root.displayType === BarWorkspaceDisplay.Icons)
                     return iconLoaderComponent;
                 if (root.displayType === BarWorkspaceDisplay.Text)

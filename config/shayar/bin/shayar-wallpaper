@@ -7,6 +7,11 @@ if (( $# )); then
     exec "$engine" "$@"
 fi
 
+# A staged shell can open its own visual picker. Older shells use fzf below.
+if command -v qs >/dev/null && qs -c caelestia ipc call wallpaper open 2>/dev/null; then
+    exit 0
+fi
+
 # Load Settings
 source "${HOME}/.config/shayar/settings/shayar.conf" 2>/dev/null || true
 SEARCH_PATH="${WALLPAPER_FOLDER:-$HOME/.config/shayar/wallpapers}"

@@ -9,6 +9,8 @@ import qs.components.controls
 import qs.services
 import qs.modules.launcher.items
 import qs.modules.launcher.services
+import qs.modules.nexus
+import Quickshell.Io
 
 StyledListView {
     id: root
@@ -28,6 +30,8 @@ StyledListView {
 
     function stateForText(text: string): string {
         const prefix = GlobalConfig.launcher.actionPrefix;
+        if (text.startsWith(prefix + "windows "))
+            return "windows";
         if (text.startsWith(prefix)) {
             for (const action of ["calc", "scheme", "variant"])
                 if (text.startsWith(`${prefix}${action} `))
@@ -36,6 +40,8 @@ StyledListView {
             return "actions";
         }
 
+        if (/^\s*\d[\d.() ]*[+*/^-]\s*\d/.test(text))
+            return "calc";
         return "apps";
     }
 
@@ -50,8 +56,86 @@ StyledListView {
         case "variant":
             return M3Variants.query(text);
         default:
-            return Apps.search(text);
+            const prefix = GlobalConfig.launcher.actionPrefix + "windows ";
+            if (text.startsWith(prefix)) {
+                const filter = text.slice(prefix.length).trim().toLowerCase();
+                return Hypr.toplevels.values.filter(t => /^[0-9a-f]+$/i.test(t.address)
+                        && (t.title + " " + t.lastIpcObject.class).toLowerCase().includes(filter))
+                    .sort((a, b) => {
+                        const priority = t => t === Hypr.activeToplevel ? Infinity : t.lastIpcObject.focusHistoryID;
+                        return priority(a) - priority(b);
+                    })
+                    .map(t => {
+                        const title = t.title || t.lastIpcObject.class || "";
+                        const appClass = t.lastIpcObject.class || "";
+                        const ws = t.lastIpcObject.workspace?.name || t.lastIpcObject.workspace?.id || "";
+                        const parts = [];
+                        if (ws)
+                            parts.push(`WS ${ws}`);
+                        if (appClass && appClass.toLowerCase() !== title.toLowerCase())
+                            parts.push(appClass);
+                        return {
+                            name: title,
+                            comment: parts.join(" · ") || "Focused window",
+                            symbol: t === Hypr.activeToplevel ? "radio_button_checked" : "window",
+                            run: () => Hypr.dispatch('hl.dsp.focus({ window = "address:0x' + t.address + '" })')
+                        };
+                    });
+            }
+            const apps = Apps.search(text);
+            if (!text.trim())
+                return apps;
+            const query = text.trim().toLowerCase();
+            const extras = [];
+            for (const [index, page] of PageRegistry.pages.entries()) {
+                if (("settings " + page.label + " " + page.description).toLowerCase().includes(query))
+                    extras.push({name: page.label, comment: "Settings", symbol: page.icon,
+                            run: () => WindowFactory.create(null, {initialPage: index})});
+            }
+            const builtIns = [
+                {name: "Settings (Nexus)", comment: "Shayar action · preferences & displays", symbol: "settings",
+                    run: () => WindowFactory.create()},
+                {name: "Clipboard History", comment: "Shayar action · Super+V", symbol: "content_paste",
+                    run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/shayar/scripts/shayar-cliphist"])},
+                {name: "Screenshot Area", comment: "Shayar action · Print", symbol: "screenshot_region",
+                    run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/shayar/bin/shayar-screenshot"])},
+                {name: "Wallpaper Picker", comment: "Shayar action · Super+Ctrl+W", symbol: "wallpaper",
+                    run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/shayar/bin/shayar-wallpaper"])},
+                {name: "Random Wallpaper", comment: "Shayar action · shuffle collection", symbol: "shuffle",
+                    run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/shayar/bin/shayar-wallpaper", "--random"])},
+                {name: "System Updates", comment: "Shayar action · open updater in terminal", symbol: "system_update",
+                    run: () => Quickshell.execDetached(["bash", "-c", '"$HOME/.config/shayar/settings/terminal.sh" -e "$HOME/.config/shayar/scripts/shayar-install-system-updates"'])},
+                {name: "Toggle Status Bar", comment: "Shayar action · hide/show rail", symbol: "dock_to_left",
+                    run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/shayar/scripts/shayar-toggle-statusbar"])},
+                {name: "Lock Screen", comment: "Shayar action · Super+Shift+L", symbol: "lock",
+                    run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/shayar/bin/shayar-power", "--lock"])},
+                {name: "Utilities & Notifications", comment: "Shayar action · Super+Ctrl+N", symbol: "tune",
+                    run: () => { root.screenState.utilities = !root.screenState.utilities; }}
+            ];
+            for (const item of builtIns) {
+                if ((item.name + " " + item.comment).toLowerCase().includes(query))
+                    extras.push(item);
+            }
+            for (const line of quickLinks.entries) {
+                const [name, description, ...args] = line.split("|");
+                const command = args.join("|").trim();
+                if (name && command && (name + " " + description).toLowerCase().includes(query))
+                    extras.push({name: name.trim(), comment: description.trim(), symbol: "link",
+                            run: () => Quickshell.execDetached(["bash", "-c", command])});
+            }
+            return [...extras, ...apps];
         }
+    }
+
+    FileView {
+        id: quickLinks
+        path: Quickshell.env("HOME") + "/.quicklinks"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        property list<string> entries: []
+        onLoaded: entries = text().split("\n").filter(line => line.trim() && !line.trim().startsWith("#"))
+        onLoadFailed: entries = []
     }
 
     model: ScriptModel {
@@ -69,13 +153,21 @@ StyledListView {
 
     highlightFollowsCurrentItem: false
     highlight: StyledRect {
-        radius: Tokens.rounding.large
-        color: Colours.palette.m3onSurface
-        opacity: 0.08
+        radius: 8
+        topRightRadius: 8
+        color: Qt.alpha(Colours.palette.m3onSurface, 0.07)
 
         y: root.currentItem?.y ?? 0
         implicitWidth: root.width
         implicitHeight: root.currentItem?.implicitHeight ?? 0
+
+        StyledRect {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: 2
+            color: Colours.palette.m3primary
+        }
 
         Behavior on y {
             Anim {}
@@ -98,6 +190,10 @@ StyledListView {
             PropertyChanges {
                 root.delegate: appItem
             }
+        },
+        State {
+            name: "windows"
+            extend: "apps"
         },
         State {
             name: "actions"

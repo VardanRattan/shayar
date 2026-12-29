@@ -21,43 +21,45 @@ Item {
         spacing: 0
 
         StyledText {
-            Layout.bottomMargin: -(font.pointSize * 0.4)
             Layout.alignment: Qt.AlignHCenter
             text: Time.hourStr
-            color: Colours.palette.m3secondary
-            font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
+            color: Colours.palette.m3onSurface
+            font: Tokens.font.clock.size(30).weight(Font.DemiBold).build()
         }
 
-        StyledText {
+        StyledRect {
             Layout.alignment: Qt.AlignHCenter
-            text: "•••"
+            Layout.topMargin: Tokens.spacing.extraSmall
+            Layout.bottomMargin: Tokens.spacing.extraSmall
+            implicitWidth: 20
+            implicitHeight: 2
+            radius: Tokens.rounding.full
             color: Colours.palette.m3primary
-            font: Tokens.font.clock.size(28 * 0.9).build()
         }
 
         StyledText {
-            Layout.topMargin: -(font.pointSize * 0.4)
             Layout.alignment: Qt.AlignHCenter
             text: Time.minuteStr
-            color: Colours.palette.m3secondary
-            font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
+            color: Colours.palette.m3onSurface
+            font: Tokens.font.clock.size(30).weight(Font.DemiBold).build()
         }
 
         Loader {
-            Layout.topMargin: -(((item as StyledText)?.font.pointSize ?? 0) * 0.4)
             Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Tokens.spacing.extraSmall
+            Layout.bottomMargin: Tokens.spacing.extraSmall
             asynchronous: true
             active: Config.dashboard.showClockSeconds
             visible: active
 
-            sourceComponent: StyledText {
-                text: "•••"
-                color: Colours.palette.m3primary
-                font: Tokens.font.clock.size(28 * 0.9).build()
+            sourceComponent: StyledRect {
+                implicitWidth: 12
+                implicitHeight: 1
+                radius: Tokens.rounding.full
+                color: Qt.alpha(Colours.palette.m3primary, 0.6)
             }
         }
         Loader {
-            Layout.topMargin: -(((item as StyledText)?.font.pointSize ?? 0) * 0.4)
             Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Config.dashboard.showClockSeconds
@@ -65,14 +67,15 @@ Item {
 
             sourceComponent: StyledText {
                 text: Time.format("ss")
-                color: Colours.palette.m3secondary
-                font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.clock.size(22).weight(Font.Medium).build()
             }
         }
 
         Loader {
             asynchronous: true
             Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Tokens.spacing.extraSmall
 
             active: Units.twelveHourClock
             visible: active
@@ -80,7 +83,7 @@ Item {
             sourceComponent: StyledText {
                 text: Time.amPmStr
                 color: Colours.palette.m3primary
-                font: Tokens.font.clock.size(18).weight(Font.DemiBold).build()
+                font: Tokens.font.label.small
             }
         }
     }

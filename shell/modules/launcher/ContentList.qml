@@ -20,6 +20,7 @@ Item {
     required property int rounding
 
     readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
+        || screenState.launcherRequest.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
     readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
     property string animState: showWallpapers ? "wallpapers" : "apps"
 
@@ -27,7 +28,7 @@ Item {
     anchors.bottom: parent.bottom
 
     clip: true
-    state: animState
+    state: showWallpapers ? "wallpapers" : animState
 
     states: [
         State {
@@ -56,6 +57,7 @@ Item {
     ]
 
     Behavior on animState {
+        enabled: root.visible && root.screenState.launcher && root.opacity > 0.95
         SequentialAnimation {
             Anim {
                 target: root
@@ -93,7 +95,7 @@ Item {
     Loader {
         id: wallpaperList
 
-        asynchronous: true
+        asynchronous: false
         active: false
 
         anchors.top: parent.top
@@ -158,13 +160,13 @@ Item {
     }
 
     Behavior on implicitWidth {
-        enabled: root.screenState.launcher
+        enabled: root.visible && root.screenState.launcher && root.opacity > 0.95
 
         Anim {}
     }
 
     Behavior on implicitHeight {
-        enabled: root.screenState.launcher
+        enabled: root.visible && root.screenState.launcher && root.opacity > 0.95
 
         Anim {}
     }

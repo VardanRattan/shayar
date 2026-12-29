@@ -3,15 +3,18 @@ import Shayar.Config
 import qs.components
 import qs.services
 
-Item {
+StyledRect {
     id: root
 
     required property ScreenState screenState
 
-    implicitWidth: icon.implicitHeight + Tokens.padding.small
-    implicitHeight: icon.implicitHeight
+    implicitWidth: Tokens.sizes.bar.innerWidth
+    implicitHeight: implicitWidth
+    radius: Tokens.rounding.large
+    color: stateLayer.containsMouse ? Colours.palette.m3errorContainer : "transparent"
 
     StateLayer {
+        id: stateLayer
         // Cursed workaround to make the height larger than the parent
         anchors.fill: undefined
         anchors.centerIn: parent
@@ -27,7 +30,7 @@ Item {
         anchors.centerIn: parent
 
         text: "power_settings_new"
-        color: Colours.palette.m3error
+        color: stateLayer.containsMouse ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurfaceVariant
         fontStyle: Tokens.font.icon.builders.small.weight(Font.Bold).build()
     }
 }

@@ -20,7 +20,7 @@ Item {
     readonly property int rounding: Tokens.rounding.extraLarge
 
     implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: search.height + listWrapper.height + padding + search.anchors.bottomMargin
+    implicitHeight: search.height + keyHints.implicitHeight + Tokens.spacing.extraSmall + listWrapper.height + padding + keyHints.anchors.bottomMargin
 
     Item {
         id: listWrapper
@@ -52,37 +52,44 @@ Item {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: root.padding
-        anchors.bottomMargin: CUtils.clamp(root.padding - Config.border.thickness, 0, root.padding)
+        anchors.bottom: keyHints.top
+        anchors.leftMargin: root.padding
+        anchors.rightMargin: root.padding
+        anchors.bottomMargin: Tokens.spacing.extraSmall
 
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
-        placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
+        placeholderText: Tr.tr("Search apps, settings and quick links")
 
         onAccepted: {
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
-                    if (Colours.scheme === "dynamic" && currentItem.modelData.path !== Wallpapers.actualCurrent)
-                        Wallpapers.previewColourLock = true;
                     Wallpapers.setWallpaper(currentItem.modelData.path);
                     root.screenState.launcher = false;
+                } else if (["calc", "apps", "windows"].includes(list.currentList.displayState)) {
+                    currentItem.onClicked();
                 } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
-                    if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `))
-                        currentItem.onClicked();
-                    else
-                        currentItem.modelData.onClicked(list.currentList);
+                    currentItem.modelData.onClicked(list.currentList);
                 } else {
-                    Apps.launch(currentItem.modelData);
-                    root.screenState.launcher = false;
+                    currentItem.onClicked();
                 }
             }
         }
 
-        Keys.onUpPressed: list.currentList?.decrementCurrentIndex()
-        Keys.onDownPressed: list.currentList?.incrementCurrentIndex()
+        Keys.onLeftPressed: event => {
+            event.accepted = list.showWallpapers;
+            if (event.accepted)
+                list.currentList?.step(-1);
+        }
+        Keys.onRightPressed: event => {
+            event.accepted = list.showWallpapers;
+            if (event.accepted)
+                list.currentList?.step(1);
+        }
+        Keys.onUpPressed: list.showWallpapers ? list.currentList?.step(-1) : list.currentList?.decrementCurrentIndex()
+        Keys.onDownPressed: list.showWallpapers ? list.currentList?.step(1) : list.currentList?.incrementCurrentIndex()
 
         Keys.onEscapePressed: root.screenState.launcher = false
 
@@ -92,24 +99,39 @@ Item {
 
             if (event.modifiers & Qt.ControlModifier) {
                 if (event.key === Qt.Key_J || event.key === Qt.Key_N) {
-                    list.currentList?.incrementCurrentIndex();
+                    list.showWallpapers ? list.currentList?.step(1) : list.currentList?.incrementCurrentIndex();
                     event.accepted = true;
                 } else if (event.key === Qt.Key_K || event.key === Qt.Key_P) {
-                    list.currentList?.decrementCurrentIndex();
+                    list.showWallpapers ? list.currentList?.step(-1) : list.currentList?.decrementCurrentIndex();
                     event.accepted = true;
                 }
             } else if (event.key === Qt.Key_Tab) {
-                list.currentList?.incrementCurrentIndex();
+                list.showWallpapers ? list.currentList?.step(1) : list.currentList?.incrementCurrentIndex();
                 event.accepted = true;
             } else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
-                list.currentList?.decrementCurrentIndex();
+                list.showWallpapers ? list.currentList?.step(-1) : list.currentList?.decrementCurrentIndex();
                 event.accepted = true;
             }
         }
 
-        Component.onCompleted: forceActiveFocus()
+        function applyRequest(): void {
+            if (!root.screenState.launcherRequest)
+                return;
+            text = root.screenState.launcherRequest;
+            root.screenState.launcherRequest = "";
+            forceActiveFocus();
+        }
+
+        Component.onCompleted: {
+            applyRequest();
+            forceActiveFocus();
+        }
 
         Connections {
+            function onLauncherRequestChanged(): void {
+                search.applyRequest();
+            }
+
             function onLauncherChanged(): void {
                 if (!root.screenState.launcher)
                     search.text = "";
@@ -122,5 +144,19 @@ Item {
 
             target: root.screenState
         }
+    }
+
+    StyledText {
+        id: keyHints
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Tokens.padding.medium
+        text: list.showWallpapers
+            ? Tr.tr("← → apply live  ·  ↵ sync  ·  Esc keep")
+            : Tr.tr("↵ open  ·  ⇥ next  ·  > commands  ·  Esc close")
+        font: Tokens.font.mono.builders.small.scale(0.85).build()
+        color: Colours.palette.m3onSurfaceVariant
+        opacity: 0.72
     }
 }

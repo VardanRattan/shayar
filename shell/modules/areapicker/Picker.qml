@@ -16,6 +16,7 @@ MouseArea {
     required property LazyLoader loader
     required property ShellScreen screen
 
+    signal captured(string path)
     property bool onClient
 
     property real realBorderWidth: onClient ? (Hypr.options["general:border_size"] ?? 1) : 2
@@ -33,6 +34,25 @@ MouseArea {
     property real rsy: Math.min(sy, ey)
     property real sw: Math.abs(sx - ex)
     property real sh: Math.abs(sy - ey)
+
+    function adjustSelection(dx: real, dy: real, resize: bool): void {
+        onClient = false;
+        if (resize) {
+            ex = Math.max(0, Math.min(screen.width, ex + dx));
+            ey = Math.max(0, Math.min(screen.height, ey + dy));
+        } else {
+            const left = Math.min(sx, ex);
+            const top = Math.min(sy, ey);
+            const right = Math.max(sx, ex);
+            const bottom = Math.max(sy, ey);
+            const moveX = Math.max(-left, Math.min(screen.width - right, dx));
+            const moveY = Math.max(-top, Math.min(screen.height - bottom, dy));
+            sx += moveX;
+            ex += moveX;
+            sy += moveY;
+            ey += moveY;
+        }
+    }
 
     property list<var> clients: {
         const mon = Hypr.monitorFor(screen);
@@ -70,25 +90,39 @@ MouseArea {
             cy -= screen.y;
             if (cx <= x && cy <= y && cx + cw >= x && cy + ch >= y) {
                 onClient = true;
-                sx = cx;
-                sy = cy;
-                ex = cx + cw;
-                ey = cy + ch;
+                sx = Math.max(0, Math.min(screen.width, cx));
+                sy = Math.max(0, Math.min(screen.height, cy));
+                ex = Math.max(0, Math.min(screen.width, cx + cw));
+                ey = Math.max(0, Math.min(screen.height, cy + ch));
                 break;
             }
         }
     }
 
     function save(): void {
-        const tmpfile = Qt.resolvedUrl(`/tmp/shayar-picker-${Quickshell.processId}-${Date.now()}.png`);
-        CUtils.saveItem(screencopy, tmpfile, Qt.rect(Math.ceil(rsx), Math.ceil(rsy), Math.floor(sw), Math.floor(sh)), path => {
+        const x = Math.max(0, Math.floor(rsx));
+        const y = Math.max(0, Math.floor(rsy));
+        const right = Math.min(Math.ceil(screen.width), Math.ceil(rsx + sw));
+        const bottom = Math.min(Math.ceil(screen.height), Math.ceil(rsy + sh));
+        if (right <= x || bottom <= y)
+            return;
+
+        const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR");
+        if (!runtimeDir) {
+            Quickshell.execDetached(["notify-send", "-a", "Shayar", Tr.tr("Screenshot failed"), Tr.tr("Runtime directory is unavailable")]);
+            return;
+        }
+        const tmpfile = Qt.resolvedUrl(`${runtimeDir}/shayar-picker-${Quickshell.processId}-${Date.now()}.png`);
+        CUtils.saveItem(screencopy, tmpfile, Qt.rect(x, y, right - x, bottom - y), path => {
             if (root.loader.clipboardOnly) {
-                Quickshell.execDetached(["sh", "-c", "wl-copy --type image/png < " + path]);
-                Quickshell.execDetached(["notify-send", "-a", "Shayar", "-i", path, Tr.tr("Screenshot taken"), Tr.tr("Screenshot copied to clipboard")]);
+                Quickshell.execDetached(["sh", "-c", "if wl-copy --type image/png < \"$1\"; then notify-send -a Shayar 'Screenshot taken' 'Screenshot copied to clipboard'; else notify-send -a Shayar 'Screenshot failed' 'Could not copy the image to the clipboard'; fi; rm -f -- \"$1\"", "_", path]);
             } else {
-                Quickshell.execDetached(["swappy", "-f", path]);
+                root.captured(path);
             }
             closeAnim.start();
+        }, path => {
+            Quickshell.execDetached(["rm", "-f", "--", path]);
+            Quickshell.execDetached(["notify-send", "-a", "Shayar", Tr.tr("Screenshot failed"), Tr.tr("Could not save the selected area")]);
         });
     }
 
@@ -113,10 +147,10 @@ MouseArea {
             const cx = ipc.at[0] - screen.x;
             const cy = ipc.at[1] - screen.y;
             onClient = true;
-            sx = cx;
-            sy = cy;
-            ex = cx + ipc.size[0];
-            ey = cy + ipc.size[1];
+            sx = Math.max(0, Math.min(screen.width, cx));
+            sy = Math.max(0, Math.min(screen.height, cy));
+            ex = Math.max(0, Math.min(screen.width, cx + ipc.size[0]));
+            ey = Math.max(0, Math.min(screen.height, cy + ipc.size[1]));
         } else {
             sx = screen.width / 2 - 100;
             sy = screen.height / 2 - 100;
@@ -160,6 +194,18 @@ MouseArea {
 
     focus: true
     Keys.onEscapePressed: closeAnim.start()
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            root.save();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+            const step = 10;
+            const dx = event.key === Qt.Key_Left ? -step : event.key === Qt.Key_Right ? step : 0;
+            const dy = event.key === Qt.Key_Up ? -step : event.key === Qt.Key_Down ? step : 0;
+            root.adjustSelection(dx, dy, Boolean(event.modifiers & Qt.ShiftModifier));
+            event.accepted = true;
+        }
+    }
 
     SequentialAnimation {
         id: closeAnim
@@ -277,6 +323,28 @@ MouseArea {
 
         Behavior on border.color {
             CAnim {}
+        }
+    }
+
+    StyledRect {
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Tokens.padding.large
+        anchors.horizontalCenter: parent.horizontalCenter
+        z: 2
+        enabled: false
+        radius: Tokens.rounding.full
+        color: Colours.palette.m3surfaceContainerHigh
+        implicitWidth: Math.min(root.width - Tokens.padding.large * 2, hint.implicitWidth + Tokens.padding.large * 2)
+        implicitHeight: hint.implicitHeight + Tokens.padding.small * 2
+
+        StyledText {
+            id: hint
+            width: parent.width - Tokens.padding.large * 2
+            anchors.centerIn: parent
+            text: Tr.tr("Arrows move 10 px · Shift+arrows resize · Enter capture · Esc cancel")
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurface
+            font: Tokens.font.body.small
         }
     }
 

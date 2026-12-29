@@ -7,15 +7,13 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-StyledRect {
+PanelSurface {
     id: root
 
-    readonly property real nonAnimHeight: layout.implicitHeight + (RuntimeState.inhibitIdle ? activeChip.implicitHeight + activeChip.anchors.topMargin : 0) + Tokens.padding.extraLargeIncreased
+    readonly property real nonAnimHeight: layout.implicitHeight + (RuntimeState.inhibitIdle ? activeChip.implicitHeight + activeChip.anchors.topMargin : 0) + Tokens.padding.medium * 2
 
     implicitHeight: nonAnimHeight
 
-    radius: Tokens.rounding.large
-    color: Colours.tPalette.m3surfaceContainer
     clip: true
 
     RowLayout {
@@ -24,14 +22,14 @@ StyledRect {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.margins: Tokens.padding.medium
+        spacing: Tokens.spacing.small
 
         StyledRect {
             implicitWidth: implicitHeight
-            implicitHeight: icon.implicitHeight + Tokens.padding.large
+            implicitHeight: icon.implicitHeight + Tokens.padding.medium
 
-            radius: Tokens.rounding.full
+            radius: Tokens.rounding.medium
             color: RuntimeState.inhibitIdle ? Colours.palette.m3secondary : Colours.palette.m3secondaryContainer
 
             MaterialIcon {
@@ -40,7 +38,7 @@ StyledRect {
                 anchors.centerIn: parent
                 text: "coffee"
                 color: RuntimeState.inhibitIdle ? Colours.palette.m3onSecondary : Colours.palette.m3onSecondaryContainer
-                fontStyle: Tokens.font.icon.large
+                fontStyle: Tokens.font.icon.medium
             }
         }
 

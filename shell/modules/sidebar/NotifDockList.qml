@@ -105,7 +105,7 @@ LazyListView {
                 repeat: true
                 triggeredOnStart: true
                 onTriggered: {
-                    const notifs = Notifs.notClosed.filter(n => n.appName === notif.modelData);
+                    const notifs = Notifs.groups.get(notif.modelData)?.active ?? [];
                     if (notifs.length === 0) {
                         stop();
                         return;

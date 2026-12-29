@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Shayar.Config
 import Shayar.I18n
 import qs.components
 import qs.services
 import qs.modules.nexus.common
+import qs.modules.launcher.services
 
 PageBase {
     id: root
@@ -12,36 +14,60 @@ PageBase {
     title: Tr.tr("Colours")
     isSubPage: true
 
-    Item {
+    ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
-        implicitHeight: {
-            const f = parent.parent as Flickable;
-            return f.height - f.topMargin - f.bottomMargin;
+        width: root.cappedWidth
+        spacing: Tokens.spacing.medium
+
+        PanelSurface {
+            Layout.fillWidth: true
+            implicitHeight: swatches.implicitHeight + inset * 2
+
+            RowLayout {
+                id: swatches
+                anchors.fill: parent
+                anchors.margins: parent.inset
+                spacing: Tokens.spacing.small
+
+                Repeater {
+                    model: [Colours.palette.m3primary, Colours.palette.m3secondary, Colours.palette.m3tertiary, Colours.palette.m3surface]
+
+                    StyledRect {
+                        required property color modelData
+                        Layout.fillWidth: true
+                        implicitHeight: PanelTokens.values.row_height ?? Tokens.padding.extraLarge
+                        radius: Tokens.rounding.medium
+                        color: modelData
+                        border.width: 1
+                        border.color: PanelTokens.color("hairline", Colours.palette, Colours.tPalette)
+                    }
+                }
+            }
         }
 
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: Tokens.padding.extraSmall
+        SectionHeader { text: Tr.tr("Palette") }
 
-            MaterialIcon {
-                Layout.alignment: Qt.AlignHCenter
-                text: "handyman"
-                color: Colours.palette.m3outlineVariant
-                fontStyle: Tokens.font.icon.extraLarge
+        Repeater {
+            model: Schemes.list
+            RowButton {
+                required property var modelData
+                text: modelData.name === "dynamic" ? Tr.tr("Follow wallpaper") : Tr.tr("Shayar accent")
+                icon: modelData.name === "dynamic" ? "wallpaper" : "palette"
+                trailingIcon: Colours.scheme === modelData.name && Colours.flavour === modelData.flavour ? "check" : ""
+                onClicked: Quickshell.execDetached(["shayar-scheme", "set", "-n", modelData.name, "-f", modelData.flavour, "-m", "dark"])
             }
+        }
 
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Tr.tr("Page under construction")
-                color: Colours.palette.m3outlineVariant
-                font: Tokens.font.title.large
-            }
+        SectionHeader { text: Tr.tr("Colour style") }
 
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Tr.tr("This page will be available in a future update.")
-                color: Colours.palette.m3outlineVariant
-                font: Tokens.font.body.large
+        Repeater {
+            model: M3Variants.list
+            RowButton {
+                required property var modelData
+                text: modelData.name
+                icon: "tonality"
+                trailingIcon: Colours.variant === modelData.variant ? "check" : ""
+                onClicked: Quickshell.execDetached(["shayar-scheme", "set", "-v", modelData.variant, "-m", "dark"])
             }
         }
     }

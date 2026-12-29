@@ -5,6 +5,7 @@ import Quickshell
 import Shayar.Config
 import qs.components
 import qs.utils
+import qs.services
 import qs.modules.bar.popouts as BarPopouts
 
 Item {
@@ -22,6 +23,11 @@ Item {
     readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : Config.border.thickness
     readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
+    readonly property bool isActiveMonitor: {
+        const monitor = Hypr.monitorFor(screen);
+        const activeMonitor = Hypr.focusedMonitor ?? Hypr.monitors.values[0] ?? null;
+        return !activeMonitor || monitor === activeMonitor;
+    }
     property bool isHovered
 
     function closeTray(): void {
@@ -86,6 +92,68 @@ Item {
             screenState: root.screenState
             popouts: root.popouts
             fullscreen: root.fullscreen
+            quiet: !root.isActiveMonitor
+        }
+    }
+
+    // Soft inset vertical guide (stops short of the top/bottom concave frame fillets).
+    StyledRect {
+        visible: root.shouldBeVisible
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 30
+        anchors.bottomMargin: 30
+        width: 1
+        color: Qt.alpha(Colours.palette.m3outlineVariant, 0.18)
+    }
+
+    // Sharp midpoint hairline marking volume (top) vs brightness (bottom) scroll zones.
+    StyledRect {
+        readonly property bool show: root.shouldBeVisible && root.isActiveMonitor
+            && (Config.bar.scrollActions.volume || Config.bar.scrollActions.brightness)
+        visible: show
+        anchors.right: parent.right
+        anchors.rightMargin: Math.round((root.contentWidth - width) / 2)
+        anchors.verticalCenter: parent.verticalCenter
+        width: 18
+        height: 1
+        color: Qt.alpha(Colours.palette.m3outlineVariant, 0.45)
+    }
+
+    // Transient razor-slim datum gauge shown directly on the rail seam while scrolling.
+    StyledRect {
+        readonly property string scrollKind: (content.item as Bar)?.scrollKind ?? ""
+        readonly property real scrollValue: (content.item as Bar)?.scrollValue ?? 0
+
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: 2
+        height: Math.min(140, Math.round(root.height * 0.18))
+        radius: 0
+        color: Qt.alpha(Colours.palette.m3outlineVariant, 0.25)
+        opacity: root.isActiveMonitor && scrollKind ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.FastEffects
+            }
+        }
+
+        StyledRect {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: Math.max(3, Math.round(parent.height * parent.scrollValue))
+            radius: 0
+            color: parent.scrollKind === "volume" ? Colours.palette.m3primary : Colours.palette.m3tertiary
+
+            Behavior on height {
+                Anim {
+                    type: Anim.FastSpatial
+                }
+            }
         }
     }
 }

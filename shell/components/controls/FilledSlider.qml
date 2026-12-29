@@ -16,7 +16,7 @@ Slider {
 
     background: StyledRect {
         color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
-        radius: Tokens.rounding.full
+        radius: 8
 
         StyledRect {
             anchors.left: parent.left
@@ -25,8 +25,8 @@ Slider {
             y: root.handle.y
             implicitHeight: parent.height - y
 
-            color: Colours.palette.m3secondary
-            radius: parent.radius
+            color: Colours.palette.m3primary
+            radius: 8
         }
     }
 
@@ -39,19 +39,13 @@ Slider {
         implicitWidth: root.width
         implicitHeight: root.width
 
-        Elevation {
-            anchors.fill: parent
-            radius: rect.radius
-            level: handleInteraction.containsMouse ? 2 : 1
-        }
-
         StyledRect {
             id: rect
 
             anchors.fill: parent
 
             color: Colours.palette.m3inverseSurface
-            radius: Tokens.rounding.full
+            radius: 8
 
             MouseArea {
                 id: handleInteraction

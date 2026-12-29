@@ -16,7 +16,7 @@ StyledRect {
     required property ScreenState screenState
 
     readonly property StyledText body: (expandedContent.item as ExpandedBody)?.body ?? null
-    readonly property real nonAnimHeight: expanded ? summary.implicitHeight + expandedContent.implicitHeight + expandedContent.anchors.topMargin + Tokens.padding.medium * 2 : summaryHeightMetrics.height
+    readonly property real nonAnimHeight: expanded ? summary.implicitHeight + expandedContent.implicitHeight + expandedContent.anchors.topMargin + Tokens.padding.medium * 2 : summary.implicitHeight + (compactBody.shouldBeActive ? compactBody.implicitHeight + compactBody.anchors.topMargin : 0)
 
     implicitHeight: nonAnimHeight
 
@@ -33,7 +33,6 @@ StyledRect {
 
         PropertyChanges {
             summary.anchors.margins: root.Tokens.padding.medium
-            dummySummary.anchors.margins: root.Tokens.padding.medium
             compactBody.anchors.margins: root.Tokens.padding.medium
             timeStr.anchors.margins: root.Tokens.padding.medium
             expandedContent.anchors.margins: root.Tokens.padding.medium
@@ -48,13 +47,6 @@ StyledRect {
         }
     }
 
-    TextMetrics {
-        id: summaryHeightMetrics
-
-        font: summary.font
-        text: " " // Use this height to prevent weird characters from changing the line height
-    }
-
     StyledText {
         id: summary
 
@@ -63,34 +55,26 @@ StyledRect {
 
         width: parent.width
         text: root.modelData?.summary ?? ""
+        font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
         color: root.modelData?.urgency === "critical" ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
         elide: Text.ElideRight
         wrapMode: Text.WordWrap
         maximumLineCount: 1
     }
 
-    StyledText {
-        id: dummySummary
-
-        anchors.top: parent.top
-        anchors.left: parent.left
-
-        visible: false
-        text: root.modelData?.summary ?? ""
-    }
-
     WrappedLoader {
         id: compactBody
 
-        shouldBeActive: !root.expanded
-        anchors.top: parent.top
-        anchors.left: dummySummary.right
+        shouldBeActive: !root.expanded && !!root.modelData?.body
+        anchors.top: summary.bottom
+        anchors.topMargin: Tokens.spacing.extraSmall
+        anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: Tokens.spacing.small
 
         sourceComponent: StyledText {
             text: String(root.modelData?.body ?? "").replace(/\n/g, " ")
-            color: root.modelData?.urgency === "critical" ? Colours.palette.m3secondary : Colours.palette.m3outline
+            color: root.modelData?.urgency === "critical" ? Colours.palette.m3secondary : Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
             elide: Text.ElideRight
         }
     }
@@ -137,7 +121,7 @@ StyledRect {
             Layout.fillWidth: true
             textFormat: Text.MarkdownText
             text: String(root.modelData?.body ?? "").replace(/(.)\n(?!\n)/g, "$1\n\n") || Tr.tr("No body here! :/")
-            color: root.modelData?.urgency === "critical" ? Colours.palette.m3secondary : Colours.palette.m3outline
+            color: root.modelData?.urgency === "critical" ? Colours.palette.m3secondary : Colours.palette.m3onSurfaceVariant
             wrapMode: Text.WordWrap
 
             onLinkActivated: link => {

@@ -1,11 +1,27 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+if [[ ${1:-} == --store ]]; then
+    [[ ${CLIPBOARD_STATE:-data} == data ]] || exit 0
+    types=$(wl-paste --list-types 2>/dev/null) || exit 0
+    case ${types,,} in
+        *password*|*secret*|*sensitive*|*concealed*|*keepass*|*x-kde-passwordmanagerhint*) exit 0 ;;
+    esac
+    # Read at most one byte past the limit, including binary selections.
+    limit=$((1024 * 1024))
+    file=$(mktemp "${XDG_RUNTIME_DIR:?}/shayar-clipboard.XXXXXXXX") || exit 1
+    trap 'rm -f -- "$file"' EXIT
+    head -c "$((limit + 1))" >"$file" || exit 1
+    (( $(stat -c %s "$file") <= limit )) || exit 0
+    cliphist store <"$file"
+    exit $?
+fi
+
 if [[ ${1:-} == w || ${1:-} == --wipe ]]; then
     exec cliphist wipe
 fi
 if "$HOME/.config/shayar/bin/shayar" --shayar-active; then
-    entry=$(cliphist list | fuzzel --dmenu --with-nth=2 --accept-nth=1) || exit 0
+    entry=$(cliphist list | fuzzel --dmenu --prompt="Clipboard  ›  " --placeholder="Filter clipboard..." --with-nth=2 --accept-nth=1) || exit 0
     [[ $entry =~ ^[0-9]+$ ]] || exit 1
     case "${1:-}" in
         d|-d|--delete) printf '%s\t' "$entry" | cliphist delete ;;

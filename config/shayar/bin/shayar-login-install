@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case ${1:---install} in
+    --help|-h)
+        printf 'Usage: %s [--preview|--install]\n' "$0"
+        exit 0 ;;
+    --preview|--install) ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+esac
+[[ $# -le 1 ]] || { printf 'Expected at most one option\n' >&2; exit 2; }
+source_dir="$(dirname "$(realpath "$0")")/../sddm"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/shayar/login"
+mkdir -p "$cache"
+cp "$source_dir/Main.qml" "$cache/Main.qml"
+cp "$(dirname "$source_dir")/assets/shayar.svg" "$cache/avatar.svg"
+wallpaper_file="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt"
+wallpaper=""
+if [[ -f $wallpaper_file ]]; then
+    IFS= read -r wallpaper < "$wallpaper_file" || true
+fi
+[[ -f $wallpaper ]] || wallpaper="$source_dir/../wallpapers/default.png"
+[[ -f $wallpaper ]] || { printf 'No readable login wallpaper found\n' >&2; exit 1; }
+cp "$wallpaper" "$cache/wallpaper.png"
+cp "$wallpaper" "$cache/picture.png"
+python3 "$source_dir/../scripts/login_theme.py" \
+    "$source_dir/../themes/design-tokens.json" "$cache/theme.conf" \
+    --palette "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json" \
+    --account "$USER"
+
+cp "$source_dir/metadata.desktop" "$cache/metadata.desktop"
+
+if [[ ${1:-} == --preview ]]; then
+    exec sddm-greeter-qt6 --test-mode --theme "$cache"
+fi
+sudo install -d /usr/share/sddm/themes/shayar-next /etc/sddm.conf.d
+sudo install -m644 "$cache/"{Main.qml,theme.conf,metadata.desktop,avatar.svg,wallpaper.png,picture.png} /usr/share/sddm/themes/shayar-next/
+printf '[Theme]\nCurrent=shayar-next\n' > "$cache/zz-shayar.conf"
+sudo install -m644 "$cache/zz-shayar.conf" /etc/sddm.conf.d/zz-shayar.conf
+printf 'Shayar login installed for the next login.\n'

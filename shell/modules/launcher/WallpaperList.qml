@@ -15,9 +15,7 @@ PathView {
     required property var panels
     required property var content
 
-    readonly property int itemWidth: Tokens.sizes.launcher.wallpaperWidth * 0.8 + Tokens.padding.medium * 2
-
-    readonly property int numItems: {
+    readonly property int availableWidth: {
         const screen = (QsWindow.window as QsWindow)?.screen;
         if (!screen)
             return 0;
@@ -29,12 +27,16 @@ PathView {
             outerMargins = panels.popouts.nonAnimWidth;
         if (panels.utilities.shouldBeActive && panels.utilities.implicitWidth > outerMargins)
             outerMargins = panels.utilities.implicitWidth;
-        const maxWidth = screen.width - Config.border.rounding * 4 - (barMargins + outerMargins) * 2;
+        return Math.max(0, screen.width - Config.border.rounding * 4 - (barMargins + outerMargins) * 2);
+    }
 
-        if (maxWidth <= 0)
+    // Keep the selected image and its neighbours visible on narrow outputs.
+    readonly property int itemWidth: Math.min(Tokens.sizes.launcher.wallpaperWidth * 0.8 + Tokens.padding.medium * 2, Math.floor(availableWidth / 3))
+    readonly property int numItems: {
+        if (itemWidth <= 0)
             return 0;
 
-        const maxItemsOnScreen = Math.floor(maxWidth / itemWidth);
+        const maxItemsOnScreen = Math.floor(availableWidth / itemWidth);
         const visible = Math.min(maxItemsOnScreen, Config.launcher.maxWallpapers, scriptModel.values.length);
 
         if (visible === 2)
@@ -49,11 +51,37 @@ PathView {
 
         readonly property string search: root.search.text.split(" ").slice(1).join(" ")
 
-        values: Wallpapers.query(search)
-        onValuesChanged: root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
+        values: {
+            const list = Wallpapers.query(search);
+            const hasFull = list.some(w => w.relativePath === "default.png");
+            const hasCompact = list.some(w => w.relativePath === "default-1376x768.png");
+            if (!hasFull || !hasCompact)
+                return list;
+            // Show one best-fit entry for the OG wallpaper while keeping both files on disk.
+            const screen = (QsWindow.window as QsWindow)?.screen;
+            const drop = (screen && screen.width <= 1440) ? "default.png" : "default-1376x768.png";
+            return list.filter(w => w.relativePath !== drop);
+        }
+        onValuesChanged: root.currentIndex = search ? 0 : root.selectedIndex()
     }
 
-    Component.onCompleted: currentIndex = Wallpapers.list.findIndex(w => w.path === Wallpapers.actualCurrent)
+    function selectedIndex(): int {
+        const path = Wallpapers.actualCurrent;
+        const exact = scriptModel.values.findIndex(w => w.path === path);
+        if (exact >= 0)
+            return exact;
+        // The wallpaper script resolves symlinks in the linked config directory.
+        return Math.max(0, scriptModel.values.findIndex(w => path.endsWith("/" + w.relativePath)));
+    }
+
+    function step(direction: int): void {
+        if (count < 2)
+            return;
+        currentIndex = (currentIndex + direction + count) % count;
+        Wallpapers.setWallpaper(scriptModel.values[currentIndex].path, true);
+    }
+
+    Component.onCompleted: currentIndex = selectedIndex()
     Component.onDestruction: Wallpapers.stopPreview()
 
     onCurrentItemChanged: {
@@ -72,6 +100,7 @@ PathView {
 
     delegate: WallpaperItem {
         screenState: root.screenState
+        previewWidth: Math.min(Tokens.sizes.launcher.wallpaperWidth, root.itemWidth / 0.8 - Tokens.padding.medium * 2)
     }
 
     path: Path {
@@ -98,9 +127,9 @@ PathView {
     CustomMouseArea {
         function onWheel(event: WheelEvent): void {
             if (event.angleDelta.y > 0)
-                root.decrementCurrentIndex();
+                root.step(-1);
             else if (event.angleDelta.y < 0)
-                root.incrementCurrentIndex();
+                root.step(1);
         }
 
         anchors.fill: parent

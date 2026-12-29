@@ -12,7 +12,9 @@ Start with [the README](README.md) for setup. This page maps common tasks to the
 | Add a desktop command | [config/shayar/bin/](config/shayar/bin/) for PATH entry points. [config/shayar/scripts/](config/shayar/scripts/) for internal helpers. |
 | Add a startup action | [Hyprland startup](config/hypr/conf/autostart.lua) or [Shayar listeners](config/shayar/listeners.sh). |
 | Change installation or rollback | [Installer](scripts/install.sh), [linker](scripts/link.sh), [rollback](scripts/unlink.sh) and [package recipes](aur/). |
-| Reproduce a regression | [Smoke suite](scripts/test.sh) or [isolated shell tests](shell/tests/). |
+| Reproduce a regression | [Smoke suite](scripts/test.sh) or [isolated shell tests](shell/tests/). Service behavior is covered by [services.py](shell/tests/services.py). |
+| Change the login screen | [SDDM QML and metadata](config/shayar/sddm/), [configuration generator](config/shayar/scripts/login_theme.py) and [installer/preview entry point](config/shayar/bin/shayar-login-install). |
+| Change settings navigation | [PageRegistry](shell/modules/nexus/PageRegistry.qml) holds stable page keys. Use `indexFor()` when opening a page. |
 
 ## Session startup
 
@@ -22,7 +24,7 @@ On `hyprland.start`, Hyprland starts the wallpaper daemon, Quickshell, idle hand
 
 ## Shell selection
 
-The [Shayar CLI](config/shayar/bin/shayar) reads the selection recorded by `scripts/link.sh`. A standalone release supplies its own QML and Qt plugins. The packaged overlay converts the imports in the files linked in [config/caelestia/overrides/](config/caelestia/overrides/) when selected. Rebuild a stage after editing the source. SDDM has separate greeter files.
+The [Shayar CLI](config/shayar/bin/shayar) reads the selection recorded by `scripts/link.sh`. A standalone release supplies its own QML and Qt plugins. The packaged overlay converts the imports in the files linked in [config/caelestia/overrides/](config/caelestia/overrides/) when selected. Rebuild a stage after editing the source. Live QML iteration currently also updates the selected stage. A clean rebuild is required before releasing those changes. SDDM has separate greeter files.
 
 Both modes keep the `caelestia` IPC name. For example, `qs -c caelestia ipc call drawers toggle dashboard` opens or closes the dashboard. See the [shell guide](shell/README.md) for supported commands and release management.
 

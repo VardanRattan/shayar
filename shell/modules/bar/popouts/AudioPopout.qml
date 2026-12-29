@@ -16,7 +16,7 @@ Item {
     required property PopoutState popouts
 
     implicitWidth: Tokens.sizes.bar.audioWidth
-    implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
+    implicitHeight: layout.implicitHeight
 
     ButtonGroup {
         id: sinks
@@ -32,11 +32,19 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Tokens.spacing.medium
+        spacing: Tokens.spacing.small
+
+        PanelHeading {
+            Layout.fillWidth: true
+            title: Tr.tr("Audio")
+            icon: "volume_up"
+        }
 
         StyledText {
+            visible: Audio.sinks.length > 0
             text: Tr.trCtx("Output device", "audio output device")
-            font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+            font: Tokens.font.title.small
+            color: Colours.palette.m3onSurfaceVariant
         }
 
         Repeater {
@@ -52,19 +60,32 @@ Item {
                 checked: Audio.sink?.id === modelData.id
                 onClicked: Audio.setAudioSink(modelData)
                 text: modelData.description
+                ToolTip.text: modelData.description
+                ToolTip.visible: hovered || activeFocus
+                ToolTip.delay: Tokens.anim.durations.small
             }
         }
 
         StyledText {
-            Layout.topMargin: Tokens.spacing.medium
+            visible: Audio.sinks.length === 0
+            text: Tr.tr("No output devices found")
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+        }
+
+        StyledText {
+            Layout.topMargin: Tokens.spacing.small
+            visible: Audio.sources.length > 0
             text: Tr.trCtx("Input device", "audio input device")
-            font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+            font: Tokens.font.title.small
+            color: Colours.palette.m3onSurfaceVariant
         }
 
         Repeater {
             model: Audio.sources
 
             StyledRadioButton {
+                id: inputControl
                 required property PwNode modelData
 
                 Layout.fillWidth: true
@@ -72,13 +93,35 @@ Item {
                 checked: Audio.source?.id === modelData.id
                 onClicked: Audio.setAudioSource(modelData)
                 text: modelData.description
+                ToolTip.text: modelData.description
+                ToolTip.visible: hovered || activeFocus
+                ToolTip.delay: Tokens.anim.durations.small
             }
         }
 
         StyledText {
-            Layout.topMargin: Tokens.spacing.medium
-            text: Audio.muted ? Tr.tr("Volume (muted)") : Tr.tr("Volume (%1%)").arg(Math.round(Audio.volume * 100))
-            font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+            visible: Audio.sources.length === 0
+            text: Tr.tr("No input devices found")
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+        }
+
+        RowLayout {
+            Layout.topMargin: Tokens.spacing.small
+
+            StyledText {
+                Layout.fillWidth: true
+                text: Tr.tr("Volume")
+                font: Tokens.font.title.small
+            }
+
+            StyledText {
+                text: Audio.muted ? Tr.tr("Muted") : `${Math.round(Audio.volume * 100)}%`
+                font: Tokens.font.mono.medium
+                color: Audio.muted
+                    ? PanelTokens.color("destructive", Colours.palette, Colours.tPalette)
+                    : PanelTokens.color("focus", Colours.palette, Colours.tPalette)
+            }
         }
 
         CustomMouseArea {
@@ -104,7 +147,7 @@ Item {
 
         IconTextButton {
             Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.medium
+            Layout.topMargin: Tokens.spacing.small
             inactiveColour: Colours.palette.m3primaryContainer
             inactiveOnColour: Colours.palette.m3onPrimaryContainer
             verticalPadding: Tokens.padding.extraSmall

@@ -21,7 +21,7 @@ The first renamed build ignored `SHAYAR_PROFILE` in native configuration, state 
 - Pin the build metadata to the upstream base and identify Shayar as distributor. Direct crash reports to Shayar.
 - Use Shayar's logo, Nexus About page and lock screen Fetch, NotifDock and NotifGroup. The sidebar keeps its own notification components.
 - Port BatteryMonitor with the 2.6 warning model. Hyprland owns initial profile application. UPower changes trigger the Shayar helper. Recheck battery state before a pending shutdown. The current Shayar configuration disables this action with a zero threshold.
-- Leave weather refresh to the dashboard and lock widgets. The earlier ServiceLoader override has no matching module in this release.
+- The desktop profile hides weather. The dashboard can still load its weather tab when enabled. The lock screen shows notification senders without message text.
 
 Standalone Shayar uses the Shayar QML modules, native libraries and CLI. The compatibility bridge selects the existing profile for IPC, shortcuts, configuration and state. The old CLI name is an alias. The packaged recovery overlay converts five shared QML files to the upstream imports when linked. SDDM has its own greeter.
 
@@ -59,7 +59,7 @@ Use `bash shell/tests/hyprland.sh "$stage"` with Weston, Niri, Hyprland with Lua
 
 Use `bash shell/tests/standalone.sh "$stage"` with the nested test dependencies and Bubblewrap. It masks the system CLI, Python module, shell files, Qt plugins and version helper, and disables network access. Only the fork runs. The test links a clean temporary home, exercises scheme generation, startup, drawer commands, simulated devices and repeated output teardown, then confirms the compositor and shell agree on lock state. It ends the private locked session without entering credentials. Do not run this sequence on the live desktop.
 
-Use `bash shell/tests/lean.sh "$stage"` to test hidden notification timers, history restore, popup expiry, network event bursts, weather error handling and the audio capture lifecycle with artificial inputs. The media check uses dbus-send, a private MPRIS player and pw-dump on the private PipeWire graph. It logs which dashboard and settings components load. Its extra IPC handlers are added only to a temporary copy. See the [lean audit](../docs/lean-audit.md).
+Use `bash shell/tests/lean.sh "$stage"` to test hidden notification timers, session-only history, popup expiry, network event bursts, weather error handling and the audio capture lifecycle with artificial inputs. The media check uses dbus-send, a private MPRIS player and pw-dump on the private PipeWire graph. It logs which dashboard and settings components load. Its extra IPC handlers are added only to a temporary copy. See the [lean audit](../docs/lean-audit.md).
 
 For an extracted pair of Arch packages, use `bash shell/tests/standalone.sh --package-root "$root"`, where `$root/usr` contains both packages. This mode uses a read-only overlay of the extracted files and runs the packaged bootstrap. The test still uses the host's other libraries. A clean Arch VM and real hardware remain separate checks.
 

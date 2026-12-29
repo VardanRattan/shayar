@@ -31,7 +31,8 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: Tokens.padding.large
         anchors.margins: CUtils.clamp(anchors.leftMargin - Config.border.thickness, 0, anchors.leftMargin)
-        anchors.bottomMargin: 0
+        anchors.topMargin: Tokens.rounding.large
+        anchors.bottomMargin: Tokens.rounding.large
 
         active: root.shouldBeActive || root.visible
 

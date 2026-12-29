@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import Shayar
 import Shayar.Config
@@ -11,9 +12,6 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
-
-    // Plugin support is not wired up yet; always 0 for now
-    readonly property int pluginCount: 0
 
     property string quickshellVersion
 
@@ -48,23 +46,20 @@ PageBase {
                 width: parent.width - Tokens.padding.largeIncreased * 2
                 spacing: Tokens.spacing.small
 
-                FadeImage {
+                Image {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 72
-                    Layout.preferredHeight: 72
-                    source: "file://" + Paths.home + "/.face"
+                    Layout.preferredHeight: Tokens.sizes.dashboard.logoSize * 4
+                    Layout.preferredWidth: Layout.preferredHeight
+                    source: "file://" + Quickshell.env("HOME") + "/.config/shayar/wallpapers/default.png"
+                    // The three handwritten lines in the lower right of the original 3840×2160 artwork.
+                    sourceClipRect: Qt.rect(3110, 1410, 620, 660)
+                    fillMode: Image.PreserveAspectFit
+                    Accessible.name: "Shayar · ਸ਼ਾਇਰ · شاعر"
                 }
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: Tokens.spacing.small
-                    text: "Shayar"
-                    font: Tokens.font.headline.builders.large.width(110).build()
-                }
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "v1.1.0"
+                    text: CUtils.version ? "Shayar " + CUtils.version : "Shayar"
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.medium
                 }
@@ -135,16 +130,5 @@ PageBase {
             value: CUtils.qtVersion || "…"
         }
 
-        // Plugins
-        SectionHeader {
-            text: qsTr("Plugins")
-        }
-
-        InfoRow {
-            first: true
-            last: true
-            label: qsTr("Loaded plugins")
-            value: root.pluginCount.toString()
-        }
     }
 }

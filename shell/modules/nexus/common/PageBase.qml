@@ -53,6 +53,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: root.title
                 font: Tokens.font.title.large
+                color: Colours.palette.m3primary
                 elide: Text.ElideRight
             }
         }

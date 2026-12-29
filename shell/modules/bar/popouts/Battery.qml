@@ -53,8 +53,34 @@ Column {
     spacing: Tokens.spacing.medium
     width: Tokens.sizes.bar.batteryWidth
 
+    PanelHeading {
+        title: Tr.tr("Battery")
+        icon: !UPower.displayDevice.isLaptopBattery
+            ? "battery_unknown"
+            : UPower.onBattery ? "battery_full" : "battery_charging_full"
+    }
+
     StyledText {
-        text: UPower.displayDevice.isLaptopBattery ? Tr.trCtx("Remaining: %1%", "battery remaining").arg(Math.round(UPower.displayDevice.percentage * 100)) : Tr.tr("No battery detected")
+        width: parent.width
+        text: {
+            const dev = UPower.displayDevice;
+            if (!dev.isLaptopBattery)
+                return Tr.tr("No battery detected");
+            const pct = `${Math.round(dev.percentage * 100)}%`;
+            const watts = dev.changeRate > 0 ? `  ·  ${dev.changeRate.toFixed(1)} W` : "";
+            return `${pct}${watts}`;
+        }
+        color: PanelTokens.color("focus", Colours.palette, Colours.tPalette)
+        font: Tokens.font.mono.builders.large.weight(Font.DemiBold).build()
+        wrapMode: Text.WordWrap
+    }
+
+    StyledText {
+        width: parent.width
+        visible: UPower.displayDevice.isLaptopBattery
+        text: Tr.tr("Profile: %1").arg(root.powerProfileToString(PowerProfiles.profile))
+        font: Tokens.font.label.small
+        color: Colours.palette.m3onSurfaceVariant
     }
 
     StyledText {
@@ -93,7 +119,7 @@ Column {
             implicitWidth: child.implicitWidth + Tokens.padding.medium * 2
             implicitHeight: child.implicitHeight + Tokens.padding.large
 
-            color: Colours.palette.m3error
+            color: PanelTokens.color("destructive", Colours.palette, Colours.tPalette)
             radius: Tokens.rounding.large
 
             Column {
@@ -163,7 +189,7 @@ Column {
         StyledRect {
             id: indicator
 
-            color: Colours.palette.m3primary
+            color: PanelTokens.color("focus", Colours.palette, Colours.tPalette)
             radius: Tokens.rounding.full
             state: profiles.current
 

@@ -95,22 +95,23 @@ done
 # ------------------------------------------------------------------
 echo "--- Color consistency ---"
 # ------------------------------------------------------------------
-if [ -f config/shayar/themes/design-tokens.json ] && [ -f config/shayar/colors/primary ]; then
+# Matugen writes both sets of runtime colours when a wallpaper is selected.
+if [ -f config/hypr/colors.lua ] && [ -f config/shayar/colors/primary ]; then
     MISMATCH=0
     declare -A col_map=( ["primary"]="primary" ["secondary"]="secondary" ["onsurface"]="on_surface" ["onprimary"]="on_primary" )
     for f_col in "${!col_map[@]}"; do
         token="${col_map[$f_col]}"
-        dt_val=$(jq -r ".colors.$token" config/shayar/themes/design-tokens.json)
+        lua_val=$(sed -n "s/^$token = \"rgba(\\([a-fA-F0-9]\\{6\\}\\)ff)\"$/#\\1/p" config/hypr/colors.lua)
         file_val=$(cat "config/shayar/colors/$f_col" 2>/dev/null || echo "")
-        if [ -n "$file_val" ] && [ "$file_val" != "$dt_val" ]; then
-            echo "  COLOR MISMATCH: $f_col (token $token) dt=$dt_val file=$file_val" >&2
+        if [[ -z $lua_val || ${file_val,,} != "${lua_val,,}" ]]; then
+            echo "  COLOR MISMATCH: $f_col (token $token) lua=$lua_val file=$file_val" >&2
             MISMATCH=$((MISMATCH + 1))
         fi
     done
     if [ "$MISMATCH" -eq 0 ]; then
-        pass "all design-tokens colors match config/shayar/colors/"
+        pass "Hyprland and Shayar runtime colors match"
     else
-        fail "$MISMATCH color mismatches between design-tokens.json and config/shayar/colors/"
+        fail "$MISMATCH color mismatches between Hyprland and Shayar"
     fi
 else
     skip "color consistency check (missing source files)"
@@ -180,6 +181,13 @@ check "preload selection and ELF ranges" python3 shell/tests/preload.py
 for script in scripts/*.sh shell/tests/*.sh; do
     check "bash syntax: $script" bash -n "$script"
 done
+if command -v qs >/dev/null; then
+    check "service state and retry regressions" python3 shell/tests/services.py
+else
+    skip "service regression tests require Quickshell"
+fi
+check "login theme and CLI regressions" python3 shell/tests/login_theme.py
+
 for helper in shayar-record shayar-scheme; do
     check "standalone helper: $helper" test -x "config/shayar/bin/$helper"
 done

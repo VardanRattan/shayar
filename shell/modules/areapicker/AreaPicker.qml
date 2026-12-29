@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -8,6 +9,14 @@ import qs.components.misc
 import qs.services
 
 Scope {
+    id: picker
+
+    Component {
+        id: review
+
+        ScreenshotReview {}
+    }
+
     LazyLoader {
         id: root
 
@@ -40,6 +49,7 @@ Scope {
                 }
 
                 Picker {
+                    onCaptured: path => review.createObject(picker, {path: path})
                     loader: root
                     screen: win.modelData
                 }

@@ -22,6 +22,7 @@ Item {
         opacity = Qt.binding(() => PathView.onPath ? 1 : 0);
     }
 
+    property real previewWidth: Tokens.sizes.launcher.wallpaperWidth
     implicitWidth: image.width + Tokens.padding.medium * 2
     implicitHeight: image.height + label.height + Tokens.spacing.extraSmall + Tokens.padding.large + Tokens.padding.medium
 
@@ -54,9 +55,10 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Tokens.padding.large
         color: Colours.tPalette.m3surfaceContainer
+
         radius: Tokens.rounding.large
 
-        implicitWidth: Tokens.sizes.launcher.wallpaperWidth
+        implicitWidth: root.previewWidth
         implicitHeight: implicitWidth / 16 * 9
 
         MaterialIcon {
@@ -71,6 +73,14 @@ Item {
             source: root.modelData.path
             playing: (root.PathView.isCurrentItem && PersistentState.wallpaperPlaying) || stateLayer.containsMouse
         }
+    }
+
+    Rectangle {
+        anchors.fill: image
+        radius: image.radius
+        color: "transparent"
+        border.color: Colours.palette.m3primary
+        border.width: root.PathView.isCurrentItem ? 2 : 0
     }
 
     StyledText {

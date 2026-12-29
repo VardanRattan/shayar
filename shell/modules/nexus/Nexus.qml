@@ -97,7 +97,7 @@ Item {
         anchors.margins: Tokens.padding.large
 
         nState: nState
-        width: Math.min(Tokens.sizes.nexus.maxNavWidth, Math.round(root.width / 3))
+        width: Math.min(Math.max(Tokens.sizes.nexus.maxNavWidth, 240), Math.round(root.width * 0.36))
     }
 
     Pages {

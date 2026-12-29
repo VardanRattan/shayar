@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
+import Quickshell.Widgets
 import Shayar.Components
 import Shayar.Config
 import Shayar.I18n
@@ -16,13 +18,10 @@ Item {
 
     property real playerProgress: {
         const active = Players.active;
-        return active?.length ? (active.position % active.length) / active.length : 0;
+        return active?.length ? Math.max(0, Math.min(1, (active.position % active.length) / active.length)) : 0;
     }
 
-    readonly property real arcCoverGap: Tokens.spacing.extraSmall
-
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
+    anchors.fill: parent
     implicitWidth: Tokens.sizes.dashboard.mediaWidth
 
     Behavior on playerProgress {
@@ -48,139 +47,201 @@ Item {
         }
     }
 
-    CircularProgress {
-        id: prog
-
-        anchors.centerIn: cover
-        implicitSize: cover.width + root.arcCoverGap + thickness * 2
-
-        fgColour: Colours.palette.m3primary
-        strokeWidth: Tokens.sizes.dashboard.mediaProgressThickness
-        startAngle: -90 - sweepAngle / 2
-        sweepAngle: Tokens.sizes.dashboard.mediaProgressSweep
-        value: root.playerProgress
-
-        wavy: true
-        waveFrequency: 8
-        waveDuration: 2000
-        wavePaused: !Players.active?.isPlaying
-    }
-
-    CoverArt {
-        id: cover
-
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: Tokens.padding.medium + root.arcCoverGap + prog.thickness
-        implicitHeight: width
-    }
-
-    StyledText {
-        id: title
-
-        anchors.top: cover.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Tokens.spacing.medium
-
-        animate: true
-        horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
-        color: Colours.palette.m3primary
-        font: Tokens.font.title.small
-
-        width: parent.implicitWidth - Tokens.padding.extraLargeIncreased
-        elide: Text.ElideRight
-    }
-
-    StyledText {
-        id: album
-
-        anchors.top: title.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Tokens.spacing.small
-
-        animate: true
-        horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackAlbum ?? Tr.tr("No media")) || Tr.tr("Unknown album")
-        color: Colours.palette.m3outline
-        font: Tokens.font.body.small
-
-        width: parent.implicitWidth - Tokens.padding.extraLargeIncreased
-        elide: Text.ElideRight
-    }
-
-    StyledText {
-        id: artist
-
-        anchors.top: album.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Tokens.spacing.small
-
-        animate: true
-        horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackArtist ?? Tr.tr("No media")) || Tr.tr("Unknown artist")
-        color: Colours.palette.m3secondary
-
-        width: parent.implicitWidth - Tokens.padding.extraLargeIncreased
-        elide: Text.ElideRight
-    }
-
-    ButtonRow {
-        id: controls
-
-        anchors.top: artist.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: Tokens.spacing.medium
+    ColumnLayout {
+        anchors.fill: parent
         anchors.margins: Tokens.padding.large
+        spacing: Tokens.spacing.medium
 
-        spacing: Tokens.spacing.extraSmall
+        // Rounded-corner album art (ClippingRectangle ensures image pixels clip cleanly to 14px).
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(width, Math.max(120, Math.round(root.height * 0.48)))
 
-        IconButton {
-            type: IconButton.Tonal
-            icon: "skip_previous"
-            isRound: true
-            shapeMorph: true
-            disabled: !Players.active?.canGoPrevious
-            onClicked: Players.active?.previous()
+            ClippingRectangle {
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height)
+                height: width
+                radius: 14
+                color: Colours.palette.m3surfaceContainerHigh
+
+                CoverArt {
+                    anchors.fill: parent
+                }
+
+                StyledRect {
+                    anchors.fill: parent
+                    radius: 14
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.30)
+                }
+            }
         }
 
-        IconButton {
-            fillWidth: true
-            icon: Players.active?.isPlaying ? "pause" : "play_arrow"
-            isRound: true
-            shapeMorph: true
-            checked: Players.active?.isPlaying ?? false
-            disabled: !Players.active?.canTogglePlaying
-            onClicked: Players.active?.togglePlaying()
+        // Compact track info
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+
+            Item {
+                id: dashTitleWrap
+                Layout.fillWidth: true
+                implicitHeight: dashTitle.implicitHeight
+                clip: true
+
+                readonly property bool overflows: dashTitleMetrics.width > width
+                readonly property real maxShift: Math.max(0, dashTitleMetrics.width - width + 12)
+
+                TextMetrics {
+                    id: dashTitleMetrics
+                    font: dashTitle.font
+                    text: dashTitle.text
+                }
+
+                StyledText {
+                    id: dashTitle
+                    width: dashTitleHover.hovered && dashTitleWrap.overflows ? dashTitleMetrics.width + 12 : dashTitleWrap.width
+                    animate: !dashTitleHover.hovered
+                    horizontalAlignment: dashTitleWrap.overflows ? Text.AlignLeft : Text.AlignHCenter
+                    text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.title.builders.small.weight(Font.DemiBold).build()
+                    elide: dashTitleHover.hovered && dashTitleWrap.overflows ? Text.ElideNone : Text.ElideRight
+
+                    SequentialAnimation on x {
+                        running: dashTitleHover.hovered && dashTitleWrap.overflows
+                        loops: Animation.Infinite
+                        onRunningChanged: if (!running) dashTitle.x = 0
+
+                        PauseAnimation { duration: 350 }
+                        NumberAnimation {
+                            to: -dashTitleWrap.maxShift
+                            duration: Math.max(900, dashTitleWrap.maxShift * 26)
+                            easing.type: Easing.InOutSine
+                        }
+                        PauseAnimation { duration: 700 }
+                        NumberAnimation {
+                            to: 0
+                            duration: Math.max(600, dashTitleWrap.maxShift * 16)
+                            easing.type: Easing.InOutSine
+                        }
+                    }
+                }
+
+                HoverHandler {
+                    id: dashTitleHover
+                }
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                animate: true
+                horizontalAlignment: Text.AlignHCenter
+                text: (Players.active?.trackArtist ?? Tr.tr("Nothing playing")) || Tr.tr("Unknown artist")
+                color: Colours.palette.m3primary
+                font: Tokens.font.body.small
+                elide: Text.ElideRight
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                visible: !!Players.active?.trackAlbum && Players.active.trackAlbum !== Players.active.trackTitle
+                animate: true
+                horizontalAlignment: Text.AlignHCenter
+                text: Players.active?.trackAlbum ?? ""
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.small
+                elide: Text.ElideRight
+            }
         }
 
-        IconButton {
-            type: IconButton.Tonal
-            icon: "skip_next"
-            isRound: true
-            shapeMorph: true
-            disabled: !Players.active?.canGoNext
-            onClicked: Players.active?.next()
+        // Spacer pushes scrubber + controls neatly to the bottom of the card.
+        Item {
+            Layout.fillHeight: true
         }
-    }
 
-    AnimatedImage {
-        id: bongocat
+        // Scrubber bar + mono timestamps
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
 
-        anchors.top: controls.bottom
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: Tokens.spacing.small
-        anchors.bottomMargin: Tokens.padding.large
-        anchors.margins: Tokens.padding.extraLargeIncreased
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: 4
+                radius: 2
+                color: Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
+                clip: true
 
-        playing: Players.active?.isPlaying ?? false
-        speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment
-        source: Paths.absolutePath(Config.paths.mediaGif)
-        asynchronous: true
-        fillMode: AnimatedImage.PreserveAspectFit
+                StyledRect {
+                    height: parent.height
+                    width: Math.max(0, Math.round(parent.width * root.playerProgress))
+                    radius: 2
+                    color: Colours.palette.m3primary
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                StyledText {
+                    text: {
+                        const p = Math.max(0, Math.floor(Players.active?.position ?? 0));
+                        return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")}`;
+                    }
+                    font: Tokens.font.mono.builders.small.scale(0.84).build()
+                    color: Colours.palette.m3onSurfaceVariant
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                StyledText {
+                    text: {
+                        const l = Math.max(0, Math.floor(Players.active?.length ?? 0));
+                        return l > 0 ? `${Math.floor(l / 60)}:${String(l % 60).padStart(2, "0")}` : "—:—";
+                    }
+                    font: Tokens.font.mono.builders.small.scale(0.84).build()
+                    color: Colours.palette.m3onSurfaceVariant
+                }
+            }
+        }
+
+        // Clean transport row matching Shayar's 8px rounded-square control geometry.
+        ButtonRow {
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
+
+            IconButton {
+                type: IconButton.Tonal
+                icon: "skip_previous"
+                isRound: false
+                radius: 8
+                shapeMorph: false
+                disabled: !Players.active?.canGoPrevious
+                onClicked: Players.active?.previous()
+            }
+
+            IconButton {
+                fillWidth: true
+                icon: Players.active?.isPlaying ? "pause" : "play_arrow"
+                isRound: false
+                radius: 8
+                shapeMorph: false
+                checked: Players.active?.isPlaying ?? false
+                disabled: !Players.active?.canTogglePlaying
+                onClicked: Players.active?.togglePlaying()
+            }
+
+            IconButton {
+                type: IconButton.Tonal
+                icon: "skip_next"
+                isRound: false
+                radius: 8
+                shapeMorph: false
+                disabled: !Players.active?.canGoNext
+                onClicked: Players.active?.next()
+            }
+        }
     }
 }

@@ -41,5 +41,5 @@ hl.on("hyprland.start", function ()
 
     -- Idle daemon & clipboard watcher
     hl.exec_cmd("pgrep -x hypridle >/dev/null || hypridle")
-    hl.exec_cmd("wl-paste --watch cliphist store")
+    hl.exec_cmd("wl-paste --watch ~/.config/shayar/scripts/shayar-cliphist --store")
 end)

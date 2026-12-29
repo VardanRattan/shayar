@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import M3Shapes
 import Shayar.Config
 import Shayar.I18n
 import qs.components
@@ -35,6 +34,7 @@ CustomMouseArea {
 
     anchors.left: parent.left
     anchors.right: parent.right
+    implicitWidth: inner.implicitWidth + inner.anchors.margins * 2
     implicitHeight: inner.implicitHeight + inner.anchors.margins * 2
 
     acceptedButtons: Qt.MiddleButton
@@ -173,6 +173,14 @@ CustomMouseArea {
             }
         }
 
+        StyledRect {
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            Layout.bottomMargin: 4
+            height: 1
+            color: Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
+        }
+
         Item {
             Layout.fillWidth: true
             implicitHeight: grid.implicitHeight
@@ -221,7 +229,7 @@ CustomMouseArea {
                 }
             }
 
-            MaterialShape {
+            StyledRect {
                 id: todayIndicator
 
                 readonly property Item todayItem: grid.contentItem.children.find(c => c.model.today) ?? null
@@ -232,15 +240,14 @@ CustomMouseArea {
                         today = todayItem;
                 }
 
-                x: today ? today.x + (today.width - implicitWidth) / 2 : 0
-                y: today ? today.y - Tokens.padding.extraSmall - 1 : 0
+                x: today ? today.x + (today.width - width) / 2 : 0
+                y: today ? today.y + (today.height - height) / 2 : 0
+                width: today ? Math.max(today.implicitWidth, today.implicitHeight) + Tokens.padding.extraSmall * 2 : 0
+                height: width
 
-                implicitSize: today ? Math.max(today.implicitWidth, today.implicitHeight) + Tokens.padding.extraSmall * 2 : 0
-                shape: MaterialShape.Sunny
-
-                clip: true
+                radius: 6
                 color: Colours.palette.m3primary
-
+                clip: true
                 opacity: todayItem ? 1 : 0
 
                 Colouriser {

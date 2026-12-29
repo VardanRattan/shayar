@@ -29,7 +29,13 @@ ColumnLayout {
 
         StyledText {
             Layout.fillWidth: true
-            text: Notifs.notClosed.length > 0 ? Tr.trN("%n notification", "%n notifications", Notifs.notClosed.length) : Tr.tr("Notifications")
+            text: {
+                if (Config.lock.hideNotifs)
+                    return Tr.tr("Unlock for notifications");
+                if (Notifs.notClosed.length > 0)
+                    return Tr.trN("%n notification", "%n notifications", Notifs.notClosed.length);
+                return Tr.tr("Notifications");
+            }
             color: Colours.palette.m3outline
             font: Tokens.font.mono.builders.small.weight(Font.Medium).build()
             elide: Text.ElideRight

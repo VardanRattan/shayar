@@ -12,7 +12,7 @@ import qs.modules.bar.components.status
 StyledRect {
     id: root
 
-    property color colour: Colours.palette.m3secondary
+    property color colour: Colours.palette.m3onSurfaceVariant
     readonly property alias items: iconColumn
 
     readonly property int spacing: Tokens.spacing.medium / 2
@@ -40,8 +40,8 @@ StyledRect {
         return false;
     }
 
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.full
+    color: "transparent"
+    radius: Tokens.rounding.large
 
     clip: true
     implicitWidth: Tokens.sizes.bar.innerWidth

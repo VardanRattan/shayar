@@ -9,17 +9,14 @@ import qs.components.controls
 import qs.services
 import qs.utils
 
-StyledRect {
+PanelSurface {
     id: root
 
     readonly property color accent: Colours.palette.m3secondary
     readonly property real percentage: Storage.primaryDisk?.perc ?? 0
 
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.extraExtraLarge
-
-    implicitWidth: layout.implicitWidth + layout.anchors.margins * 2
-    implicitHeight: layout.implicitHeight + Tokens.padding.large * 2
+    implicitWidth: layout.implicitWidth + root.inset * 2
+    implicitHeight: layout.implicitHeight + root.inset * 2
 
     ServiceRef {
         service: Storage
@@ -31,18 +28,19 @@ StyledRect {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.margins: Tokens.padding.extraLarge
-        spacing: 0
+        anchors.margins: root.inset
+        spacing: Tokens.spacing.small
 
         RowLayout {
             id: row
 
             Layout.alignment: Qt.AlignHCenter
-            spacing: Tokens.spacing.large
+            spacing: Tokens.spacing.medium
 
             CircularProgress {
                 fgColour: root.accent
                 value: root.percentage
+                strokeWidth: 4
                 implicitSize: usageColumn.implicitHeight + thickness + Tokens.padding.large * 2
                 startAngle: -225
                 sweepAngle: 270
@@ -61,37 +59,31 @@ StyledRect {
                         Layout.alignment: Qt.AlignHCenter
                         text: "hard_drive"
                         color: root.accent
-                        fontStyle: Tokens.font.icon.medium
+                        fontStyle: Tokens.font.icon.small
                     }
 
                     StyledText {
                         Layout.alignment: Qt.AlignHCenter
                         text: Strings.percentOne(root.percentage)
-                        font: Tokens.font.title.builders.large.width(90).build()
+                        font: Tokens.font.mono.builders.large.size(18).weight(Font.DemiBold).build()
                         color: root.accent
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: Tr.trCtx("Used", "storage used")
-                        font: Tokens.font.body.small
-                        color: Colours.palette.m3onSurfaceVariant
                     }
                 }
             }
 
             ColumnLayout {
                 Layout.minimumWidth: Tokens.sizes.dashboard.perfStorageTextWidth
-                spacing: Tokens.spacing.extraSmall
+                spacing: 2
 
                 StyledText {
                     text: Tr.tr("Storage")
-                    font: Tokens.font.title.medium
+                    font: Tokens.font.title.small
+                    color: Colours.palette.m3onSurface
                 }
 
                 StyledText {
-                    text: Storage.primaryDisk ? Units.formatKibUsage(Storage.primaryDisk.used, Storage.primaryDisk.total) : Tr.tr("No disks detected")
-                    font: Tokens.font.body.large
+                    text: Storage.primaryDisk ? Units.formatKibUsage(Storage.primaryDisk.used, Storage.primaryDisk.total) : Tr.tr("No disks")
+                    font: Tokens.font.mono.small
                     color: root.accent
                 }
             }

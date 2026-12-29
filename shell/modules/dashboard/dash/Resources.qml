@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Shayar.Config
+import Shayar.I18n
 import Shayar.Services
 import qs.components
 import qs.components.controls
@@ -37,17 +39,20 @@ Item {
 
         Resource {
             icon: "memory"
+            name: Tr.trCtx("CPU", "system resource")
             value: Cpu.percentage
         }
 
         Resource {
             icon: "memory_alt"
+            name: Tr.trCtx("Memory", "system resource")
             value: Memory.percentage
             fgColour: Colours.palette.m3tertiary
         }
 
         Resource {
             icon: "hard_disk"
+            name: Tr.trCtx("Storage", "system resource")
             value: Storage.percentage
             fgColour: Colours.palette.m3secondary
         }
@@ -57,20 +62,41 @@ Item {
         id: res
 
         required property string icon
+        required property string name
 
         Layout.fillHeight: true
         implicitSize: height
-        strokeWidth: Tokens.sizes.dashboard.resourceProgressThickness
+        strokeWidth: Math.max(3, Math.round(Tokens.sizes.dashboard.resourceProgressThickness * 0.7))
+        Accessible.name: `${name} ${Math.round(value * 100)}%`
+        ToolTip.text: `${name}: ${Math.round(value * 100)}%`
+        ToolTip.visible: resourceHover.hovered
+        ToolTip.delay: Tokens.anim.durations.small
+
+        HoverHandler {
+            id: resourceHover
+        }
 
         Behavior on clampedVal {
             Anim {}
         }
 
-        MaterialIcon {
+        ColumnLayout {
             anchors.centerIn: parent
-            text: res.icon
-            font: Tokens.font.icon.large
-            color: res.fgColour
+            spacing: 0
+
+            MaterialIcon {
+                Layout.alignment: Qt.AlignHCenter
+                text: res.icon
+                font: Tokens.font.icon.medium
+                color: res.fgColour
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                text: `${Math.round(res.value * 100)}%`
+                font: Tokens.font.mono.builders.small.scale(0.85).build()
+                color: Colours.palette.m3onSurfaceVariant
+            }
         }
     }
 }

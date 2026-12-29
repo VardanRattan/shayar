@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import M3Shapes
 import Shayar.Config
 import qs.components
 import qs.components.controls
@@ -15,14 +14,15 @@ StyledRect {
     required property int centerWidth
     required property var lock
 
-    implicitWidth: {
-        const w = centerWidth * 0.8;
-        return lock.pam.buffer ? w : Math.min(w, inputField.placeholderWidth + iconWrapper.implicitWidth + enterButton.implicitWidth + input.spacing * 2 + Tokens.padding.medium * 2);
-    }
-    implicitHeight: input.implicitHeight + Tokens.padding.small
+    implicitWidth: Math.min(340, Math.max(260, Math.round(centerWidth * 0.88)))
+    implicitHeight: input.implicitHeight + Tokens.padding.small * 2
 
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.full
+    color: Qt.alpha(Colours.palette.m3surfaceContainer, 0.88)
+    radius: 10
+    border.width: 1
+    border.color: root.lock.pam.buffer
+        ? Qt.alpha(Colours.palette.m3primary, 0.72)
+        : Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
 
     focus: true
     onActiveFocusChanged: {
@@ -34,6 +34,25 @@ StyledRect {
         if (root.lock.unlocking)
             return;
 
+        // On Stage 1 ambient clock, Enter opens Stage 2 cleanly without submitting an empty password.
+        if (!root.lock.signInOpen) {
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                root.lock.openSignIn();
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_Escape) {
+                event.accepted = true;
+                return;
+            }
+            root.lock.openSignIn();
+        }
+
+        if (event.key === Qt.Key_Escape && !root.lock.pam.buffer) {
+            root.lock.signInOpen = false;
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return)
             inputField.placeholder.animate = false;
 
@@ -130,57 +149,30 @@ StyledRect {
             pam: root.lock.pam
         }
 
-        Item {
+        StyledRect {
             id: enterButton
 
-            implicitWidth: implicitHeight
-            implicitHeight: {
-                const h = enterIcon.implicitHeight + Tokens.padding.extraSmall * 2;
-                return h % 2 === 0 ? h : h + 1;
+            implicitWidth: 34
+            implicitHeight: 34
+            radius: 8
+            color: root.lock.pam.buffer ? Colours.palette.m3primary : Colours.layer(Colours.palette.m3surfaceContainerHigh, 1)
+
+            Behavior on color {
+                CAnim {}
             }
 
-            MaterialShape {
+            MouseArea {
                 anchors.fill: parent
-
-                color: root.lock.pam.buffer ? Colours.palette.m3primary : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
-                shape: root.lock.pam.buffer ? MaterialShape.Arrow : MaterialShape.Circle
-                scale: !root.lock.pam.buffer ? 1 : mouse.pressed ? 0.6 : mouse.containsMouse ? 0.8 : 0.7
-                rotation: 90
-
-                Behavior on scale {
-                    Anim {
-                        type: Anim.FastSpatial
-                    }
-                }
-
-                Behavior on color {
-                    CAnim {}
-                }
-
-                MouseArea {
-                    id: mouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: root.lock.pam.buffer ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.lock.pam.buffer && root.lock.pam.passwd.start()
-                }
+                hoverEnabled: true
+                cursorShape: root.lock.pam.buffer ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.lock.pam.buffer && root.lock.pam.passwd.start()
             }
 
             MaterialIcon {
-                id: enterIcon
-
                 anchors.centerIn: parent
                 text: "arrow_forward"
-                color: Colours.palette.m3onSurfaceVariant
-                fontStyle: Tokens.font.icon.builders.medium.scale(root.centerScale * 1.2).build()
-                opacity: root.lock.pam.buffer ? 0 : 1
-
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
-                }
+                color: root.lock.pam.buffer ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                fontStyle: Tokens.font.icon.medium
             }
         }
     }

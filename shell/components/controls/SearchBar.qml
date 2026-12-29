@@ -24,8 +24,10 @@ TextFieldBase {
         id: bg
 
         anchors.fill: parent
-        color: Colours.tPalette.m3surfaceContainer
-        radius: Tokens.rounding.full
+        color: Colours.tPalette.m3surfaceContainerHigh
+        border.width: 1
+        border.color: root.activeFocus ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
+        radius: 10
 
         StateLayer {
             id: stateLayer
@@ -78,7 +80,7 @@ TextFieldBase {
 
         icon: "clear"
         type: IconButton.Text
-        radius: Tokens.rounding.full
+        radius: 6
         radiusMorph: false
         enabled: root.text
         stateLayer.hoverEnabled: enabled

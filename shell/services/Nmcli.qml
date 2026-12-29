@@ -20,6 +20,8 @@ Singleton {
     readonly property bool scanning: rescanProc.running
     readonly property list<AccessPoint> networks: []
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
+    readonly property var savedProfileIndex: indexSavedProfiles(savedConnections, savedConnectionSsids)
+    readonly property var networksBySsid: indexNetworks(networks)
     property list<string> savedConnections: []
     property list<string> savedConnectionSsids: []
     // Map of saved Wi-Fi SSID (lowercased) -> security type
@@ -127,11 +129,14 @@ Singleton {
     }
 
     function isConnectionCommand(command: list<string>): bool {
-        if (!command || command.length === 0) {
+        if (!command || command.length === 0)
             return false;
-        }
-
-        return command.includes(root.nmcliCommandWifi) || command.includes(root.nmcliCommandConnection);
+        const offset = command[0] === "nmcli" ? 1 : 0;
+        return (command[offset] === root.nmcliCommandDevice
+                && command[offset + 1] === root.nmcliCommandWifi
+                && command[offset + 2] === "connect")
+            || (command[offset] === root.nmcliCommandConnection
+                && command[offset + 1] === "up");
     }
 
     function parseDeviceStatusOutput(output: string, filterType: string): list<var> {
@@ -185,6 +190,24 @@ Singleton {
     function connectingSsid(): string {
         const iface = root.wirelessInterfaces.find(i => isConnectingState(i.state));
         return iface ? iface.connection : "";
+    }
+
+    function afterDelay(callback: var, milliseconds: int): void {
+        delayedAction.createObject(root, {callback: callback, interval: milliseconds, running: true});
+    }
+
+    Component {
+        id: delayedAction
+        Timer {
+            property var callback
+            onTriggered: {
+                try {
+                    callback();
+                } finally {
+                    destroy();
+                }
+            }
+        }
     }
 
     function executeCommand(args: list<string>, callback: var): void {
@@ -264,8 +287,8 @@ Singleton {
                     return;
                 }
 
-                const physicalSet = result.output.trim().split("\n").filter(l => l.length > 0);
-                const filtered = interfaces.filter(iface => physicalSet.includes(iface.device));
+                const physicalSet = new Set(result.output.trim().split("\n").filter(l => l.length > 0));
+                const filtered = interfaces.filter(iface => physicalSet.has(iface.device));
 
                 applyInterfaces(filtered);
             };
@@ -308,10 +331,10 @@ Singleton {
         if (connectionName && connectionName.length > 0) {
             executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
                 if (result.success) {
-                    Qt.callLater(() => {
+                    root.afterDelay(() => {
                         getEthernetInterfaces(() => {});
                         if (interfaceName && interfaceName.length > 0) {
-                            Qt.callLater(() => {
+                            root.afterDelay(() => {
                                 getEthernetDeviceDetails(interfaceName, () => {});
                             }, 1000);
                         }
@@ -323,9 +346,9 @@ Singleton {
         } else if (interfaceName && interfaceName.length > 0) {
             executeCommand([root.nmcliCommandDevice, "connect", interfaceName], result => {
                 if (result.success) {
-                    Qt.callLater(() => {
+                    root.afterDelay(() => {
                         getEthernetInterfaces(() => {});
-                        Qt.callLater(() => {
+                        root.afterDelay(() => {
                             getEthernetDeviceDetails(interfaceName, () => {});
                         }, 1000);
                     }, 500);
@@ -359,7 +382,7 @@ Singleton {
         executeCommand([root.nmcliCommandConnection, "down", connectionName], result => {
             if (result.success) {
                 root.ethernetDeviceDetails = null;
-                Qt.callLater(() => {
+                root.afterDelay(() => {
                     getEthernetInterfaces(() => {});
                 }, 500);
             }
@@ -434,7 +457,7 @@ Singleton {
         const retries = retryCount !== undefined ? retryCount : 0;
         const maxRetries = 2;
 
-        if (callback) {
+        if (callback && retries === 0) {
             root.pendingConnection = {
                 ssid: ssid,
                 bssid: hasBssid ? bssid : "",
@@ -446,13 +469,10 @@ Singleton {
             immediateCheckTimer.start();
         }
 
-        if (password && password.length > 0 && hasBssid) {
-            const bssidUpper = bssid.toUpperCase();
-            createConnectionWithPassword(ssid, bssidUpper, password, callback);
-            return;
-        }
-
+        const request = root.pendingConnection;
         let cmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid];
+        if (hasBssid)
+            cmd.push("bssid", bssid);
         if (password && password.length > 0) {
             cmd.push(root.connectionParamPassword, password);
         }
@@ -465,8 +485,9 @@ Singleton {
 
             if (!result.success && root.pendingConnection && retries < maxRetries) {
                 console.warn(lc, "Connection failed, retrying... (attempt " + (retries + 1) + "/" + maxRetries + ")");
-                Qt.callLater(() => {
-                    connectWireless(ssid, password, bssid, callback, retries + 1);
+                root.afterDelay(() => {
+                    if (root.pendingConnection === request)
+                        connectWireless(ssid, password, bssid, callback, retries + 1);
                 }, 1000);
             } else if (!result.success && root.pendingConnection) {} else if (result.success && callback) {} else if (!result.success && !root.pendingConnection) {
                 if (callback)
@@ -476,46 +497,7 @@ Singleton {
     }
 
     function createConnectionWithPassword(ssid: string, bssidUpper: string, password: string, callback: var): void {
-        checkAndDeleteConnection(ssid, () => {
-            const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamBssid, bssidUpper, root.securityKeyMgmt, root.keyMgmtWpaPsk, root.securityPsk, password];
-
-            executeCommand(cmd, result => {
-                if (result.success) {
-                    loadSavedConnections(() => {});
-                    activateConnection(ssid, callback);
-                } else {
-                    const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
-
-                    if (hasDuplicateWarning || (result.exitCode > 0 && result.exitCode < 10)) {
-                        loadSavedConnections(() => {});
-                        activateConnection(ssid, callback);
-                    } else {
-                        console.warn(lc, "Connection profile creation failed, trying fallback...");
-                        let fallbackCmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid, root.connectionParamPassword, password];
-                        executeCommand(fallbackCmd, fallbackResult => {
-                            if (callback)
-                                callback(fallbackResult);
-                        });
-                    }
-                }
-            });
-        });
-    }
-
-    function checkAndDeleteConnection(ssid: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "show", ssid], result => {
-            if (result.success) {
-                executeCommand([root.nmcliCommandConnection, "delete", ssid], deleteResult => {
-                    Qt.callLater(() => {
-                        if (callback)
-                            callback();
-                    }, 300);
-                });
-            } else {
-                if (callback)
-                    callback();
-            }
-        });
+        connectWireless(ssid, password, bssidUpper, callback);
     }
 
     function activateConnection(connectionName: string, callback: var): void {
@@ -665,15 +647,7 @@ Singleton {
             }
         }
 
-        const hasSsid = root.savedConnectionSsids.some(savedSsid => savedSsid && savedSsid.toLowerCase().trim() === ssidLower);
-
-        if (hasSsid) {
-            return true;
-        }
-
-        const hasConnectionName = root.savedConnections.some(connName => connName && connName.toLowerCase().trim() === ssidLower);
-
-        return hasConnectionName;
+        return root.savedProfileIndex.has(ssidLower);
     }
 
     // Adds and connects to an SSID by name. When hidden is true the profile is
@@ -693,8 +667,13 @@ Singleton {
 
         const isSecure = security && security !== "none";
 
-        // Remove any stale profile with the same name first so we don't collide.
-        checkAndDeleteConnection(ssid, () => {
+        // Keep an existing profile intact. Editing it is a separate user action.
+        executeCommand([root.nmcliCommandConnection, "show", ssid], existing => {
+            if (existing.success) {
+                if (callback)
+                    callback({success: false, error: "A connection with this name already exists. Edit it in network settings.", exitCode: -1});
+                return;
+            }
             let cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamHidden, hidden ? "yes" : "no"];
 
             if (isSecure) {
@@ -739,44 +718,14 @@ Singleton {
         });
     }
 
-    // Toggles auto-connect for a saved connection. When turned OFF, also makes
-    // NetworkManager ask for the password on the next manual connect instead of
-    // silently reusing the stored one (psk-flags 2 = "not saved, always ask");
-    // turning it back ON restores psk-flags 0 so the next password is saved.
+    // Autoconnect changes must preserve credentials and their storage policy.
     function setAutoconnect(connectionName: string, enabled: bool, callback: var): void {
-        if (!connectionName || connectionName.length === 0) {
+        if (!connectionName) {
             if (callback)
-                callback({
-                    success: false,
-                    output: "",
-                    error: "No connection specified",
-                    exitCode: -1
-                });
+                callback({success: false, error: "No connection specified", exitCode: -1});
             return;
         }
-
-        let cmd = [root.nmcliCommandConnection, "modify", connectionName, "connection.autoconnect", enabled ? "yes" : "no"];
-
-        if (enabled) {
-            cmd.push("802-11-wireless-security.psk-flags", "0");
-        } else {
-            cmd.push("802-11-wireless-security.psk-flags", "2");
-            cmd.push("802-11-wireless-security.psk", "");
-        }
-
-        executeCommand(cmd, result => {
-            // For open networks the security fields don't exist; nmcli then
-            // errors. Retry with just the autoconnect change so it still works.
-            if (!result.success && result.error && (result.error.includes("802-11-wireless-security") || result.error.includes("is not a valid property") || result.error.includes("Error: invalid"))) {
-                executeCommand([root.nmcliCommandConnection, "modify", connectionName, "connection.autoconnect", enabled ? "yes" : "no"], retryResult => {
-                    if (callback)
-                        callback(retryResult);
-                });
-                return;
-            }
-            if (callback)
-                callback(result);
-        });
+        executeCommand([root.nmcliCommandConnection, "modify", connectionName, "connection.autoconnect", enabled ? "yes" : "no"], callback);
     }
 
     function forgetNetwork(ssid: string, callback: var): void {
@@ -795,7 +744,7 @@ Singleton {
 
         executeCommand([root.nmcliCommandConnection, "delete", connectionName], result => {
             if (result.success) {
-                Qt.callLater(() => {
+                root.afterDelay(() => {
                     loadSavedConnections(() => {});
                 }, 500);
             }
@@ -961,8 +910,46 @@ Singleton {
         });
     }
 
+    function indexSavedProfiles(connections: var, ssids: var): var {
+        const names = new Set();
+        for (const list of [connections, ssids])
+            for (const name of list)
+                if (name)
+                    names.add(name.toLowerCase().trim());
+        return names;
+    }
+
+    function indexNetworks(items: var): var {
+        const index = new Map();
+        for (const network of items)
+            if (!index.has(network.ssid))
+                index.set(network.ssid, network);
+        return index;
+    }
+
     function findNetwork(ssid: string): var {
-        return networks.find(n => n.ssid === ssid) ?? null;
+        return root.networksBySsid.get(ssid) ?? null;
+    }
+
+    // The popout needs a small, stable prefix, not a sorted copy of every AP.
+    function topNetworks(limit: int): var {
+        const selected = [];
+        if (limit <= 0)
+            return selected;
+        const compare = (a, b) => (b.active - a.active) || (b.strength - a.strength);
+        for (const network of root.networks) {
+            if (selected.length === limit && compare(network, selected[limit - 1]) >= 0)
+                continue;
+            let position = selected.findIndex(other => compare(network, other) < 0);
+            if (position < 0)
+                position = selected.length;
+            if (position < limit) {
+                selected.splice(position, 0, network);
+                if (selected.length > limit)
+                    selected.pop();
+            }
+        }
+        return selected;
     }
 
     function getNetworks(callback: var): void {
@@ -1097,7 +1084,10 @@ Singleton {
 
     function checkPendingConnection(): void {
         if (root.pendingConnection) {
+            const pending = root.pendingConnection;
             Qt.callLater(() => {
+                if (root.pendingConnection !== pending)
+                    return;
                 const connected = root.active && root.active.ssid === root.pendingConnection.ssid;
                 if (connected) {
                     connectionCheckTimer.stop();
@@ -1391,7 +1381,7 @@ Singleton {
             const newActive = root.active;
 
             if (newActive && newActive.active) {
-                Qt.callLater(() => {
+                root.afterDelay(() => {
                     if (root.wirelessInterfaces.length > 0) {
                         const activeWireless = root.wirelessInterfaces.find(iface => {
                             return isConnectedState(iface.state);
@@ -1418,7 +1408,7 @@ Singleton {
             getWirelessInterfaces(() => {});
             getEthernetInterfaces(() => {
                 if (root.activeEthernet && root.activeEthernet.connected) {
-                    Qt.callLater(() => {
+                    root.afterDelay(() => {
                         getEthernetDeviceDetails(root.activeEthernet.iface, () => {});
                     }, 500);
                 }
@@ -1432,7 +1422,7 @@ Singleton {
         loadSavedConnections(() => {});
         getEthernetInterfaces(() => {});
 
-        Qt.callLater(() => {
+        root.afterDelay(() => {
             if (root.wirelessInterfaces.length > 0) {
                 const activeWireless = root.wirelessInterfaces.find(iface => {
                     return isConnectedState(iface.state);
@@ -1821,7 +1811,7 @@ Singleton {
         readonly property int frequency: lastIpcObject.frequency
         readonly property bool active: lastIpcObject.active
         readonly property string security: lastIpcObject.security
-        readonly property bool isSecure: security.length > 0
+        readonly property bool isSecure: security.length > 0 && security !== "--" && security.toLowerCase() !== "none"
     }
 
     component EthernetDevice: QtObject {

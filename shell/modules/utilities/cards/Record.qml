@@ -10,17 +10,15 @@ import qs.components.controls
 import qs.components.misc
 import qs.services
 
-StyledRect {
+PanelSurface {
     id: root
 
     required property var props
     required property ScreenState screenState
-    readonly property real nonAnimHeight: btnLayout.implicitHeight + listOrControls.implicitHeight + layout.spacing + layout.anchors.margins * 2
+    readonly property real nonAnimHeight: btnLayout.implicitHeight + listOrControls.implicitHeight + layout.spacing + Tokens.padding.medium * 2
 
-    implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
+    implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
 
-    radius: Tokens.rounding.large
-    color: Colours.tPalette.m3surfaceContainer
 
     Ref {
         service: Recorder
@@ -30,22 +28,19 @@ StyledRect {
         id: layout
 
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.margins: Tokens.padding.medium
+        spacing: Tokens.spacing.small
 
         RowLayout {
             id: btnLayout
 
-            spacing: Tokens.spacing.medium
+            spacing: Tokens.spacing.small
 
             StyledRect {
                 implicitWidth: implicitHeight
-                implicitHeight: {
-                    const h = icon.implicitHeight + Tokens.padding.small * 2;
-                    return h - (h % 2);
-                }
+                implicitHeight: icon.implicitHeight + Tokens.padding.medium
 
-                radius: Tokens.rounding.full
+                radius: 8
                 color: Recorder.running ? Colours.palette.m3secondary : Colours.palette.m3secondaryContainer
 
                 MaterialIcon {
@@ -55,7 +50,7 @@ StyledRect {
                     anchors.verticalCenterOffset: 1
                     text: "screen_record"
                     color: Recorder.running ? Colours.palette.m3onSecondary : Colours.palette.m3onSecondaryContainer
-                    fontStyle: Tokens.font.icon.large
+                    fontStyle: Tokens.font.icon.medium
                 }
             }
 
@@ -65,7 +60,7 @@ StyledRect {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: Tr.tr("Screen recorder")
+                    text: Tr.tr("Recorder")
                     font: Tokens.font.body.medium
                     elide: Text.ElideRight
                 }
@@ -187,7 +182,7 @@ StyledRect {
             spacing: Tokens.spacing.medium
 
             StyledRect {
-                radius: Tokens.rounding.full
+                radius: 6
                 color: Recorder.paused ? Colours.palette.m3tertiary : Colours.palette.m3error
 
                 implicitWidth: recText.implicitWidth + Tokens.padding.medium * 2
@@ -245,7 +240,7 @@ StyledRect {
                     // TRANSLATORS: %1 = elapsed recording duration, e.g. 01:23
                     return Tr.tr("Recording for %1").arg(time);
                 }
-                font: Tokens.font.body.medium
+                font: Tokens.font.mono.small
                 elide: Text.ElideMiddle
             }
 

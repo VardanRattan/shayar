@@ -17,7 +17,16 @@ ColumnLayout {
     required property ScreenState screenState
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
+    required property bool quiet
     readonly property int vPadding: Tokens.padding.large
+    property string scrollKind
+    property real scrollValue
+
+    function showScrollGauge(kind: string, value: real): void {
+        scrollKind = kind;
+        scrollValue = Math.max(0, Math.min(1, value));
+        scrollGaugeTimer.restart();
+    }
 
     function closeTray(): void {
         if (!Config.bar.tray.compact)
@@ -31,6 +40,11 @@ ColumnLayout {
     }
 
     function checkPopout(y: real): void {
+        if (quiet) {
+            popouts.hasCurrent = false;
+            return;
+        }
+
         const ch = childAt(width / 2, y) as EntryWrapper;
 
         if (ch?.entryId !== "tray")
@@ -76,6 +90,9 @@ ColumnLayout {
     }
 
     function handleWheel(y: real, angleDelta: point): void {
+        if (quiet)
+            return;
+
         const ch = childAt(width / 2, y) as EntryWrapper;
         if (ch?.entryId === "workspaces" && Config.bar.scrollActions.workspaces) {
             // Workspace scroll
@@ -94,14 +111,24 @@ ColumnLayout {
                 Audio.incrementVolume();
             else if (angleDelta.y < 0)
                 Audio.decrementVolume();
+            showScrollGauge("volume", Audio.muted ? 0 : Audio.volume);
         } else if (Config.bar.scrollActions.brightness) {
             // Brightness scroll on bottom half
             const monitor = Brightness.getMonitorForScreen(screen);
+            if (!monitor)
+                return;
             if (angleDelta.y > 0)
                 monitor.setBrightness(monitor.brightness + GlobalConfig.services.brightnessIncrement);
             else if (angleDelta.y < 0)
                 monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
+            showScrollGauge("brightness", monitor.brightness);
         }
+    }
+
+    Timer {
+        id: scrollGaugeTimer
+        interval: 1100
+        onTriggered: root.scrollKind = ""
     }
 
     spacing: Tokens.spacing.medium
@@ -110,7 +137,7 @@ ColumnLayout {
         id: repeater
 
         model: ScriptModel {
-            values: root.Config.bar.entries.values.filter(e => e.enabled)
+            values: root.Config.bar.entries.values.filter(e => e.enabled && (!root.quiet || e.id === "workspaces"))
         }
 
         DelegateChooser {
@@ -137,6 +164,7 @@ ColumnLayout {
                         objectName: "taskbarWorkspaces"
                         screen: root.screen
                         fullscreen: root.fullscreen
+                        quiet: root.quiet
                     }
                 }
             }

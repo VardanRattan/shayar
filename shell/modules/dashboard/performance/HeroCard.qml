@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import M3Shapes
 import Shayar.Config
 import Shayar.I18n
 import qs.components
@@ -8,7 +7,7 @@ import qs.components.controls
 import qs.services
 import qs.utils
 
-StyledRect {
+PanelSurface {
     id: root
 
     required property string icon
@@ -17,135 +16,130 @@ StyledRect {
     required property color accent
     required property real usage
     required property real temperature
-
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.extraLarge
+    property string powerText: ""
+    property var coreUsages: []
 
     implicitWidth: Tokens.sizes.dashboard.perfHeroCardWidth
-    implicitHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
-
-    CircularProgress {
-        id: tempProg
-
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: Tokens.padding.large
-
-        fgColour: root.accent
-
-        spacing: Tokens.spacing.extraSmall
-        strokeWidth: Tokens.padding.extraSmall
-        implicitSize: Math.max(icon.implicitWidth, icon.implicitHeight) + Tokens.padding.medium * 2
-        value: root.usage
-
-        Behavior on clampedVal {
-            Anim {}
-        }
-
-        MaterialIcon {
-            id: icon
-
-            anchors.centerIn: parent
-            text: root.icon
-            color: root.accent
-            fontStyle: Tokens.font.icon.medium
-        }
-    }
+    implicitHeight: layout.implicitHeight + root.inset * 2
 
     ColumnLayout {
-        anchors.left: tempProg.right
-        anchors.right: usageShape.left
-        anchors.verticalCenter: tempProg.verticalCenter
-        anchors.margins: Tokens.spacing.large
-        spacing: Tokens.spacing.extraSmall
+        id: layout
 
-        StyledText {
-            text: root.label
-            font: Tokens.font.title.medium
-            color: root.accent
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            text: root.subLabel
-            font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
-            elide: Text.ElideRight
-        }
-    }
-
-    ColumnLayout {
-        id: detailsRow
-
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.largeIncreased
-        spacing: Tokens.spacing.extraSmall
+        anchors.fill: parent
+        anchors.margins: root.inset
+        spacing: Tokens.spacing.medium
 
         RowLayout {
-            Layout.leftMargin: -Tokens.padding.extraSmall
-            spacing: Tokens.spacing.extraSmall
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
 
-            MaterialIcon {
-                Layout.topMargin: Math.round(fontInfo.pointSize * 0.08)
-                text: root.temperature > 90 ? "thermometer_alert" : "thermometer"
-                color: root.temperature > 90 ? Colours.palette.m3error : root.accent
-                fontStyle: Tokens.font.icon.medium
-                fill: 1
+            StyledRect {
+                implicitWidth: 34
+                implicitHeight: 34
+                radius: Tokens.rounding.small
+                color: Qt.alpha(root.accent, 0.16)
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: root.icon
+                    color: root.accent
+                    fontStyle: Tokens.font.icon.medium
+                }
             }
 
-            StyledText {
-                text: Units.formatSensorTemp(root.temperature)
-                font: Tokens.font.body.builders.medium.build()
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                StyledText {
+                    text: root.label
+                    font: Tokens.font.title.medium
+                    color: Colours.palette.m3onSurface
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.subLabel
+                    font: Tokens.font.mono.builders.small.scale(0.9).build()
+                    color: Colours.palette.m3onSurfaceVariant
+                    elide: Text.ElideRight
+                }
+            }
+
+            ColumnLayout {
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                spacing: 0
+
+                StyledText {
+                    Layout.alignment: Qt.AlignRight
+                    text: isNaN(root.usage) ? "—" : Strings.percentOne(root.usage)
+                    font: Tokens.font.mono.builders.large.size(26).weight(Font.DemiBold).build()
+                    color: root.accent
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignRight
+                    visible: root.powerText !== ""
+                    text: root.powerText
+                    font: Tokens.font.mono.builders.small.scale(0.88).build()
+                    color: Colours.palette.m3onSurfaceVariant
+                }
             }
         }
 
         StyledProgressBar {
-            value: root.temperature / 100
-            implicitHeight: Tokens.padding.small
+            Layout.fillWidth: true
+            value: isNaN(root.usage) ? 0 : Math.max(0, Math.min(1, root.usage))
+            implicitHeight: 6
             fgColour: root.accent
-            indeterminate: isNaN(root.usage) || isNaN(root.temperature)
-        }
-    }
-
-    MaterialShape {
-        id: usageShape
-
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.medium
-
-        implicitSize: Tokens.sizes.dashboard.perfUsageShapeSize
-        color: Colours.palette.m3secondaryContainer
-        shape: {
-            if (root.usage >= 0.8)
-                return MaterialShape.SoftBurst;
-            if (root.usage >= 0.4)
-                return MaterialShape.Sunny;
-            return MaterialShape.Cookie4Sided;
+            indeterminate: isNaN(root.usage)
         }
 
-        Behavior on color {
-            CAnim {}
+        // Compact per-core utilization spark bars (shown only when supplied).
+        Row {
+            Layout.fillWidth: true
+            visible: root.coreUsages.length > 0
+            spacing: 2
+            height: 22
+
+            Repeater {
+                model: root.coreUsages
+
+                StyledRect {
+                    required property real modelData
+                    width: Math.max(2, (parent.width - Math.max(0, root.coreUsages.length - 1) * 2) / Math.max(1, root.coreUsages.length))
+                    height: Math.max(2, Math.round(22 * Math.max(0, Math.min(1, modelData))))
+                    y: 22 - height
+                    radius: 2
+                    color: root.accent
+                    opacity: 0.35 + 0.65 * Math.max(0, Math.min(1, modelData))
+                }
+            }
         }
 
-        StyledText {
-            id: usageLabel
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
 
-            anchors.bottom: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
+            MaterialIcon {
+                text: root.temperature > 90 ? "thermometer_alert" : "thermometer"
+                color: root.temperature > 90 ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                fontStyle: Tokens.font.icon.small
+            }
 
-            // TRANSLATORS: labels the CPU or GPU utilisation percentage shown below it
-            text: Tr.trCtx("Usage", "resource usage")
-            color: Colours.palette.m3onSurfaceVariant
-            font: Tokens.font.body.small
-        }
+            StyledText {
+                text: isNaN(root.temperature) ? "—" : Units.formatSensorTemp(root.temperature)
+                font: Tokens.font.mono.small
+                color: root.temperature > 90 ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+            }
 
-        StyledText {
-            anchors.centerIn: parent
-            text: isNaN(root.usage) ? "..." : Strings.percentOne(root.usage)
-            color: root.accent
-            font: Tokens.font.headline.builders.small.width(50).build()
+            StyledProgressBar {
+                Layout.fillWidth: true
+                value: isNaN(root.temperature) ? 0 : Math.max(0, Math.min(1, root.temperature / 100))
+                implicitHeight: 4
+                fgColour: root.temperature > 90 ? Colours.palette.m3error : Qt.alpha(root.accent, 0.7)
+                indeterminate: isNaN(root.temperature)
+            }
         }
     }
 }

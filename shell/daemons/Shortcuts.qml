@@ -137,12 +137,24 @@ Scope {
             return screenState[drawer] ? "1" : "0";
         }
 
+        function windows(): void {
+            const state = ShellState.forActive();
+            if (!state)
+                return;
+            state.launcherRequest = GlobalConfig.launcher.actionPrefix + "windows ";
+            state.launcher = true;
+        }
+
         target: "drawers"
     }
 
     IpcHandler {
         function open(): void {
             WindowFactory.create();
+        }
+
+        function displays(): void {
+            WindowFactory.openDisplays();
         }
 
         target: "nexus"

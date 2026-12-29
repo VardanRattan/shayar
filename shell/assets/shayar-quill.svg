@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Shayar quiet-state emblem: crescent moon, fountain-pen quill, and ink stars -->
+  <g fill="none" stroke="none">
+    <!-- Crescent moon -->
+    <path d="M58 24 A38 38 0 1 0 98 78 A30 30 0 1 1 58 24 Z" fill="#e8d5dc"/>
+
+    <!-- Minimal fountain-pen quill resting across the crescent -->
+    <g transform="translate(66 64) rotate(-32)">
+      <!-- Feather vane -->
+      <path d="M0 -38 C14 -24 14 4 0 24 C-12 4 -10 -22 0 -38 Z" fill="#f3dce2"/>
+      <!-- Center spine / slit -->
+      <path d="M0 -34 L0 26" stroke="#23191e" stroke-width="2" stroke-linecap="round"/>
+      <!-- Breather hole -->
+      <circle cx="0" cy="12" r="2.2" fill="#23191e"/>
+      <!-- Nib tip -->
+      <path d="M-3 24 L0 36 L3 24 Z" fill="#e8d5dc"/>
+    </g>
+
+    <!-- Quiet ink-star accents -->
+    <path d="M92 24 L94 30 L100 32 L94 34 L92 40 L90 34 L84 32 L90 30 Z" fill="#f3dce2" opacity="0.85"/>
+    <circle cx="28" cy="40" r="2.4" fill="#e8d5dc" opacity="0.65"/>
+    <circle cx="104" cy="54" r="1.8" fill="#e8d5dc" opacity="0.5"/>
+    <circle cx="40" cy="100" r="1.6" fill="#e8d5dc" opacity="0.45"/>
+  </g>
+</svg>

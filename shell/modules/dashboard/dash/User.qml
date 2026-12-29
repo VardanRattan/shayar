@@ -1,277 +1,175 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import M3Shapes
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Services.UPower
+import Quickshell.Widgets
 import Shayar.Config
 import Shayar.I18n
 import Shayar.Multimedia
 import qs.components
-import qs.components.effects
 import qs.components.filedialog
 import qs.services
 import qs.utils
 
-Item {
+RowLayout {
     id: root
 
     required property ScreenState screenState
     required property FileDialog facePicker
 
-    property color pfpFallbackColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-
     anchors.fill: parent
     anchors.margins: Tokens.padding.large
+    implicitHeight: Math.max(avatar.implicitHeight, identity.implicitHeight, battery.implicitHeight)
+    spacing: Tokens.spacing.medium
 
-    Behavior on pfpFallbackColour {
-        CAnim {}
-    }
-
+    // True circular avatar badge with subtle primary ring halo (ClippingRectangle clips image pixels cleanly).
     Item {
-        id: pfpContainer
+        id: avatar
 
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.left: logoShape.right
-        anchors.leftMargin: -(Tokens.padding.largeIncreased + Tokens.padding.extraLarge) / 2
-        implicitWidth: height
+        Layout.alignment: Qt.AlignVCenter
+        implicitWidth: Tokens.sizes.dashboard.logoSize + 10
+        implicitHeight: implicitWidth
 
-        MaterialShape {
-            id: shape
-
-            anchors.centerIn: parent
-            implicitSize: parent.height
-            shape: MaterialShape.Pill
-            color: Qt.alpha(root.pfpFallbackColour, 1)
-            opacity: root.pfpFallbackColour.a
-            layer.enabled: true
-
-            MouseArea {
-                id: mouse
-
-                containmentMask: QtObject {
-                    function contains(pt: point): bool {
-                        return shape.contains(pt) && !logoShape.contains(mouse.mapToItem(logoShape, pt)) && !uptimeShape.contains(mouse.mapToItem(uptimeShape, pt));
-                    }
-                }
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.screenState.dashboard = false;
-                    root.facePicker.open();
-                }
-            }
+        StyledRect {
+            anchors.fill: parent
+            radius: Math.round(width / 2)
+            color: "transparent"
+            border.width: 2
+            border.color: Qt.alpha(Colours.palette.m3primary, 0.65)
         }
 
-        Item {
+        ClippingRectangle {
             anchors.fill: parent
-            layer.enabled: true
-            layer.effect: Mask {
-                maskSource: shape
-            }
+            anchors.margins: 4
+            radius: Math.round(width / 2)
+            color: pfp.ready ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3primary
 
-            Loader {
+            Image {
                 anchors.centerIn: parent
-                asynchronous: true
-                active: !pfp.ready
-
-                sourceComponent: MaterialIcon {
-                    text: "person_add"
-                    color: Colours.palette.m3onSurfaceVariant
-                    fontStyle: Tokens.font.icon.extraLarge
-                    fill: 1
-                    grade: -2 // Ugh material symbols are such a pain with fill
-                }
+                visible: !pfp.ready
+                source: "file://" + Quickshell.shellPath("assets/logo.svg")
+                width: Math.max(20, parent.width - 10)
+                height: width
+                sourceSize.width: Math.round(width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1))
+                sourceSize.height: Math.round(width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1))
+                fillMode: Image.PreserveAspectFit
+                smooth: true
             }
 
             Visual {
                 id: pfp
-
                 anchors.fill: parent
                 source: `${Paths.home}/.face`
             }
 
             StyledRect {
                 anchors.fill: parent
-                color: Qt.alpha(Colours.palette.m3scrim, pfp.ready ? 0.4 : 0)
-                opacity: mouse.containsMouse ? 1 : 0
-                layer.enabled: opacity < 1
+                radius: Math.round(width / 2)
+                color: Qt.alpha(Colours.palette.m3scrim, pfp.ready ? 0.45 : 0.25)
+                opacity: avatarMouse.containsMouse ? 1 : 0
 
                 Behavior on opacity {
                     Anim {
-                        type: Anim.DefaultEffects
+                        type: Anim.FastEffects
                     }
                 }
 
-                MaterialShape {
+                MaterialIcon {
                     anchors.centerIn: parent
-                    implicitSize: parent.height * 0.7
-                    shape: MaterialShape.Diamond
-                    color: Colours.palette.m3primary
-                    scale: mouse.pressed ? 0.9 : mouse.containsMouse ? 1 : 0.7
-
-                    Behavior on color {
-                        CAnim {}
-                    }
-
-                    Behavior on scale {
-                        Anim {
-                            type: Anim.FastSpatial
-                        }
-                    }
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "person_edit"
-                        color: Colours.palette.m3onPrimary
-                        fontStyle: Tokens.font.icon.large
-                    }
+                    text: "edit"
+                    color: Colours.palette.m3onPrimary
+                    fontStyle: Tokens.font.icon.medium
                 }
+            }
+        }
+
+        MouseArea {
+            id: avatarMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                root.screenState.dashboard = false;
+                root.facePicker.open();
             }
         }
     }
 
-    MaterialShape {
-        id: logoShape
+    // Account name + compact live uptime line (zero redundant date).
+    ColumnLayout {
+        id: identity
+        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignVCenter
+        spacing: 3
 
-        x: Tokens.padding.extraSmall
-        implicitSize: Tokens.sizes.dashboard.logoSize + Tokens.padding.small * 2
-        shape: MaterialShape.Gem
-        color: Colours.palette.m3primaryContainer
-
-        Behavior on color {
-            CAnim {}
+        StyledText {
+            Layout.fillWidth: true
+            text: Quickshell.env("USER") || "shayar"
+            font: Tokens.font.title.builders.large.weight(Font.DemiBold).build()
+            color: Colours.palette.m3onSurface
+            elide: Text.ElideRight
         }
 
-        Loader {
-            anchors.centerIn: parent
-            sourceComponent: SysInfo.isDefaultLogo ? shayarLogo : osLogo
-        }
-    }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
 
-    Component {
-        id: osLogo
-
-        ColouredIcon {
-            id: icon
-
-            source: SysInfo.osLogo
-            implicitSize: Tokens.sizes.dashboard.logoSize
-            colour: Colours.palette.m3onPrimaryContainer
-        }
-    }
-
-    Component {
-        id: shayarLogo
-
-        Logo {
-            implicitWidth: Tokens.sizes.dashboard.logoSize
-            implicitHeight: Tokens.sizes.dashboard.logoSize
-            topColour: Colours.palette.m3primary
-            bottomColour: Colours.palette.m3onPrimaryContainer
-        }
-    }
-
-    MaterialShape {
-        id: uptimeShape
-
-        anchors.bottom: parent.bottom
-        anchors.left: pfpContainer.right
-        anchors.bottomMargin: -Tokens.padding.small // Clamshell is taller than what it is visually
-        anchors.leftMargin: -Tokens.padding.extraLargeIncreased
-        implicitSize: Tokens.sizes.dashboard.uptimeSize + Tokens.padding.small * 2
-        shape: MaterialShape.ClamShell
-        color: Colours.palette.m3tertiaryContainer
-
-        Behavior on color {
-            CAnim {}
-        }
-
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "clock_arrow_up"
-            color: Colours.palette.m3onTertiaryContainer
-            fontStyle: Tokens.font.icon.medium
-        }
-    }
-
-    StyledText {
-        anchors.left: uptimeShape.right
-        anchors.verticalCenter: uptimeShape.verticalCenter
-        anchors.leftMargin: Tokens.spacing.small
-        anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
-
-        // TRANSLATORS: %1 = system uptime, e.g. "2 days, 3 hours"
-        text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
-        width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
-        elide: Text.ElideRight
-    }
-
-    StyledRect {
-        id: bubble1
-
-        anchors.left: pfpContainer.right
-        anchors.top: bubble2.bottom
-        anchors.leftMargin: Tokens.spacing.small
-        anchors.topMargin: -Tokens.spacing.extraSmall
-
-        implicitWidth: 10
-        implicitHeight: 10
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: bubble2
-
-        anchors.left: bubble1.right
-        anchors.verticalCenter: wmContainer.bottom
-        anchors.leftMargin: Tokens.spacing.extraSmall
-
-        implicitWidth: 15
-        implicitHeight: 15
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: wmContainer
-
-        anchors.left: bubble2.left
-        anchors.leftMargin: -Tokens.padding.medium
-        y: Tokens.padding.extraSmall
-
-        radius: Tokens.rounding.largeIncreased
-        color: Colours.palette.m3secondaryContainer
-        implicitWidth: wmLabel.implicitWidth + Tokens.padding.medium * 2
-        implicitHeight: wmLabel.implicitHeight + Tokens.padding.small * 2
-
-        Row {
-            id: wmLabel
-
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.extraSmall
-
-            MaterialIcon {
-                id: wmIcon
-
-                anchors.verticalCenter: parent.verticalCenter
-                text: "select_window"
-                color: Colours.palette.m3onSecondaryContainer
-                fontStyle: wmText.font
+            StyledRect {
+                implicitWidth: 6
+                implicitHeight: 6
+                radius: 3
+                color: Colours.palette.m3primary
             }
 
             StyledText {
-                id: wmText
-
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
-                text: SysInfo.wm + "..."
-                color: Colours.palette.m3onSecondaryContainer
-                font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
-                width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - wmIcon.implicitWidth - wmLabel.spacing - Tokens.padding.extraLarge)
+                Layout.fillWidth: true
+                text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
+                font: Tokens.font.mono.builders.small.scale(0.88).build()
+                color: Colours.palette.m3onSurfaceVariant
                 elide: Text.ElideRight
+            }
+        }
+    }
+
+    // Clean minimal battery readout + micro charge bar (no chunky pill).
+    ColumnLayout {
+        id: battery
+        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+        visible: UPower.displayDevice.isLaptopBattery
+        spacing: 4
+
+        RowLayout {
+            Layout.alignment: Qt.AlignRight
+            spacing: 4
+
+            MaterialIcon {
+                text: UPower.onBattery ? "battery_5_bar" : "bolt"
+                fontStyle: Tokens.font.icon.small
+                color: UPower.onBattery ? Colours.palette.m3tertiary : Colours.palette.m3primary
+            }
+
+            StyledText {
+                text: `${Math.round(UPower.displayDevice.percentage * 100)}%`
+                font: Tokens.font.mono.builders.small.weight(Font.DemiBold).build()
+                color: Colours.palette.m3onSurface
+            }
+        }
+
+        StyledRect {
+            Layout.alignment: Qt.AlignRight
+            implicitWidth: 52
+            implicitHeight: 3
+            radius: 2
+            color: Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
+            clip: true
+
+            StyledRect {
+                height: parent.height
+                width: Math.max(2, Math.round(parent.width * Math.max(0, Math.min(1, UPower.displayDevice.percentage))))
+                radius: 2
+                color: UPower.onBattery ? Colours.palette.m3tertiary : Colours.palette.m3primary
             }
         }
     }

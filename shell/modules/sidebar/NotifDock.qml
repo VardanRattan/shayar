@@ -17,59 +17,48 @@ Item {
 
     required property Props props
     required property ScreenState screenState
-    readonly property int notifCount: Notifs.list.reduce((acc, n) => n.closed ? acc : acc + 1, 0)
+    readonly property int notifCount: Notifs.notClosed.length
 
     anchors.fill: parent
-    anchors.margins: Tokens.padding.medium
 
     Component.onCompleted: Notifs.list.forEach(n => n.popup = false)
 
-    Item {
+    RowLayout {
         id: title
 
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Tokens.padding.extraSmall
+        spacing: Tokens.spacing.small
 
-        implicitHeight: Math.max(count.implicitHeight, titleText.implicitHeight)
+        PanelHeading {
+            Layout.fillWidth: true
+            title: Tr.tr("Notifications")
+            icon: "notifications"
+        }
 
-        StyledText {
-            id: count
+        StyledRect {
+            visible: root.notifCount > 0
+            implicitWidth: count.implicitWidth + Tokens.padding.medium * 2
+            implicitHeight: count.implicitHeight + Tokens.padding.extraSmall * 2
+            radius: Tokens.rounding.full
+            color: Colours.palette.m3primaryContainer
 
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: root.notifCount > 0 ? 0 : -width - titleText.anchors.leftMargin
-            opacity: root.notifCount > 0 ? 1 : 0
-
-            text: root.notifCount
-            color: Colours.palette.m3outline
-            font: Tokens.font.label.large
-
-            Behavior on anchors.leftMargin {
-                Anim {}
-            }
-
-            Behavior on opacity {
-                Anim {
-                    type: Anim.DefaultEffects
-                }
+            StyledText {
+                id: count
+                anchors.centerIn: parent
+                text: root.notifCount
+                color: Colours.palette.m3onPrimaryContainer
+                font: Tokens.font.label.large
             }
         }
 
-        StyledText {
-            id: titleText
-
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: count.right
-            anchors.right: parent.right
-            anchors.leftMargin: Tokens.spacing.extraSmall
-
-            // TRANSLATORS: the count itself is rendered separately, immediately to the left
-            text: root.notifCount > 0 ? Tr.trCtxN("notification", "notifications", root.notifCount, "notification count label, number shown separately") : Tr.tr("Notifications")
-            color: Colours.palette.m3outline
-            font: Tokens.font.label.large
-            elide: Text.ElideRight
+        IconButton {
+            visible: root.notifCount > 0
+            type: IconButton.Tonal
+            icon: "clear_all"
+            Accessible.name: Tr.tr("Clear all notifications")
+            onClicked: clearTimer.start()
         }
     }
 
@@ -80,7 +69,7 @@ Item {
         anchors.right: parent.right
         anchors.top: title.bottom
         anchors.bottom: parent.bottom
-        anchors.topMargin: Tokens.spacing.medium
+        anchors.topMargin: Tokens.spacing.large
 
         radius: Tokens.rounding.medium
         color: "transparent"
@@ -92,13 +81,17 @@ Item {
             opacity: root.notifCount > 0 ? 0 : 1
 
             sourceComponent: ColumnLayout {
-                spacing: Tokens.spacing.extraLarge
+                spacing: Tokens.spacing.medium
 
                 Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: Math.min(80, Math.max(48, Math.round(clipRect.height * 0.58)))
+                    Layout.preferredHeight: Layout.preferredWidth
                     asynchronous: true
                     source: Paths.absolutePath(Config.paths.noNotifsPic)
                     fillMode: Image.PreserveAspectFit
-                    sourceSize.width: clipRect.width * 0.8 * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
+                    sourceSize.width: Math.round(Layout.preferredWidth * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1))
+                    sourceSize.height: Math.round(Layout.preferredWidth * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1))
 
                     layer.enabled: true
                     layer.effect: Colouriser {
@@ -107,11 +100,23 @@ Item {
                     }
                 }
 
-                StyledText {
+                ColumnLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    text: Tr.tr("All up to date!")
-                    color: Colours.palette.m3outlineVariant
-                    font: Tokens.font.headline.builders.small.width(90).build()
+                    spacing: 2
+
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Tr.tr("All up to date")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.title.medium
+                    }
+
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Tr.tr("Quiet for now")
+                        color: Colours.palette.m3outlineVariant
+                        font: Tokens.font.mono.small
+                    }
                 }
             }
 
@@ -160,51 +165,13 @@ Item {
 
             const appName = first.appName;
             let cleared = 0;
-            for (const n of Notifs.notClosed.filter(n => n.appName === appName)) {
+            for (const n of (Notifs.groups.get(appName)?.active ?? []).slice()) {
                 n.close();
                 cleared++;
                 if (cleared > 30) {
                     interval = 5;
                     return;
                 }
-            }
-        }
-    }
-
-    Loader {
-        asynchronous: true
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.medium
-
-        scale: root.notifCount > 0 ? 1 : 0.5
-        opacity: root.notifCount > 0 ? 1 : 0
-        active: opacity > 0
-
-        sourceComponent: IconButton {
-            id: clearBtn
-
-            icon: "clear_all"
-            font: Tokens.font.icon.large
-            onClicked: clearTimer.start()
-
-            Elevation {
-                anchors.fill: parent
-                radius: parent.radius
-                z: -1
-                level: clearBtn.stateLayer.containsMouse ? 4 : 3
-            }
-        }
-
-        Behavior on scale {
-            Anim {
-                type: Anim.FastSpatial
-            }
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
             }
         }
     }

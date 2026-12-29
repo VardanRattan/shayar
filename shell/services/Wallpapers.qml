@@ -18,8 +18,11 @@ Searcher {
     readonly property string current: showPreview ? previewPath : actualCurrent
     property string previewPath
     property string actualCurrent
-    property bool previewColourLock
-    property bool pendingPreviewClear
+    property string lastAppliedPath
+    property string pendingPath
+    property bool pendingInstant
+    property bool pendingForce
+    property string pendingCommitPath
 
     function getCategoryFor(w: FileSystemEntry): string {
         let category = w.parentDir.slice(Paths.wallsdir.length + 1);
@@ -32,30 +35,62 @@ Searcher {
         Quickshell.execDetached(["shayar-wallpaper", "--random"]);
     }
 
-    function setWallpaper(path: string): void {
-        actualCurrent = path;
-        Quickshell.execDetached(["shayar-wallpaper", path]);
+    function setWallpaper(path: string, instant = false): void {
+        if (instant) {
+            pendingPath = path;
+            pendingInstant = true;
+            pendingForce = false;
+            pendingCommitPath = path;
+            commitTimer.restart();
+            preview(path);
+        } else {
+            commitTimer.stop();
+            pendingCommitPath = "";
+            pendingPath = path;
+            pendingInstant = false;
+            pendingForce = false;
+        }
+        applyNext();
+    }
+
+    function commitPending(): void {
+        commitTimer.stop();
+        if (!pendingCommitPath)
+            return;
+        const path = pendingCommitPath;
+        pendingCommitPath = "";
+        pendingPath = path;
+        pendingInstant = false;
+        pendingForce = true;
+        applyNext();
+    }
+
+    function applyNext(): void {
+        if (applyProc.running || !pendingPath)
+            return;
+        const path = pendingPath;
+        const livePreview = pendingInstant;
+        const force = pendingForce;
+        pendingPath = "";
+        pendingForce = false;
+        const current = lastAppliedPath || actualCurrent;
+        if (force || path !== current) {
+            lastAppliedPath = path;
+            applyProc.exec(["shayar-wallpaper", path, ...(livePreview ? ["--preview-live"] : ["--instant"])]);
+        }
     }
 
     function preview(path: string): void {
         previewPath = path;
         showPreview = true;
-
-        if (Colours.scheme === "dynamic")
-            getPreviewColoursProc.running = true;
+        if (Colours.scheme === "dynamic" && !getPreviewColoursProc.running)
+            getPreviewColoursProc.exec(["shayar-scheme", "preview", path]);
     }
 
     function stopPreview(): void {
         showPreview = false;
-        if (previewColourLock)
-            pendingPreviewClear = true;
-        else
-            Colours.showPreview = false;
-    }
-
-    onPreviewColourLockChanged: {
-        if (!previewColourLock && pendingPreviewClear)
-            Colours.showPreview = false;
+        Colours.showPreview = false;
+        commitPending();
     }
 
     list: wallpapers.entries
@@ -66,6 +101,14 @@ Searcher {
         })
 
     IpcHandler {
+        function open(): void {
+            const state = ShellState.forActive();
+            if (!state || !GlobalConfig.launcher.enabled || Hypr.hasFullscreenWindow(Hypr.focusedMonitor))
+                return;
+            state.launcherRequest = `${GlobalConfig.launcher.actionPrefix}wallpaper `;
+            state.launcher = true;
+        }
+
         function get(): string {
             return root.actualCurrent;
         }
@@ -88,14 +131,15 @@ Searcher {
         onFileChanged: reload()
         onLoaded: {
             const wall = text().trim();
-            if (wall)
+            if (wall) {
                 root.actualCurrent = wall;
-            else
+                if (!applyProc.running)
+                    root.lastAppliedPath = wall;
+            } else {
                 root.setWallpaper(root.fallback);
-            root.previewColourLock = false;
+            }
         }
         onLoadFailed: {
-            root.previewColourLock = false;
             root.setWallpaper(root.fallback);
         }
     }
@@ -108,12 +152,35 @@ Searcher {
         filter: FileSystemModel.Images | FileSystemModel.Videos
     }
 
+    Timer {
+        id: commitTimer
+        interval: 300
+        onTriggered: root.commitPending()
+    }
+
+    Process {
+        id: applyProc
+        onExited: code => {
+            if (code !== 0) {
+                if (root.lastAppliedPath === command[1])
+                    root.lastAppliedPath = "";
+                console.warn("Wallpaper change failed:", command[1]);
+            }
+            Qt.callLater(root.applyNext);
+        }
+    }
+
     Process {
         id: getPreviewColoursProc
 
-        command: ["shayar-scheme", "preview", root.previewPath]
+        onExited: {
+            if (root.showPreview && command[2] !== root.previewPath)
+                Qt.callLater(root.preview, root.previewPath);
+        }
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.showPreview || getPreviewColoursProc.command[2] !== root.previewPath || !text)
+                    return;
                 Colours.load(text, true);
                 Colours.showPreview = true;
             }

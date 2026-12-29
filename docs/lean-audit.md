@@ -75,8 +75,45 @@ The shell accepted commands after unlock, but checking actual guest frames expos
 
 A separate offline Arch guest used systemd, SDDM autologin and a fresh test account. The dotfiles package bootstrap selected the fixed Shayar stage before login. SDDM started Hyprland through the stock Wayland session. The Quickshell process mapped the staged Shayar plugins, listed the drawers and opened the dashboard through IPC. The guest contained neither upstream shell nor CLI. This check covered startup and IPC, with physical unlock and display rendering still pending.
 
+## Laptop session · 2026-12-28
+
+The fixed Shayar release passed a fresh SDDM password login and a password unlock. Unplugging the charger selected `power-saver`. Reconnecting the charger still needs a check.
+
+CPU is a percentage of one core. Memory is median proportional set size (PSS) in MiB. The GPU and battery columns show readings at the start and end of each sample where available.
+
+| Condition | Quickshell CPU / PSS | Hyprland CPU / PSS | RTX 3050 load / power | Battery |
+| --- | ---: | ---: | --- | --- |
+| Quiet desktop, AC, 60 s | 0.900% / 435.55 | 7.048% / 164.05 | 16% / 9.06 W | Not charging |
+| Music playback, AC, 60 s | 0.650% / 447.00 | 8.281% / 163.35 | 16% / 8.49 W → 2% / 4.04 W | Not charging |
+| Unplugged, 30 s | 2.298% / 448.93 | 8.093% / 163.35 | 36% / 5.56 W → 29% / 12.18 W | 19.176 W → 22.581 W |
+
+Quickshell averaged 0.650% CPU during real playback. The nested benchmark used a synthetic audio graph and a separate compositor. These short samples cover different workloads and power states.
+
+`systemd-analyze` reported 32.963 s to the graphical target, including 10.418 s in userspace. This measures boot through target activation. Login-to-bar timing and wakeups remain open.
+
 ## Remaining checks after the switch
 
-- Save work and use a planned offline session for shell selection. Retain the packaged overlay for rollback.
-- Verify the physical login, password unlock, suspend-to-idle, display recovery, real audio, brightness, Wi-Fi, Bluetooth, external monitor and recording controls. These cannot be certified by a virtual device or host status read.
-- Measure idle, dashboard and playback on the same quiet hardware before cutting visual effects or more services. No UI redesign has started.
+- Verify real recording, Bluetooth pairing, charger reconnection, clipboard, notifications and TTY recovery. Keep the packaged overlay available during recovery testing.
+- Measure wakeups and login-to-bar time. Repeat the playback and power samples under matched conditions.
+
+## Notification and network algorithm optimization · 2026-12-29
+
+Notification metadata is grouped in one pass and shared by sidebar and lock-screen groups. Each sender previously filtered the entire notification list. The new grouping takes expected O(N + G) work for N notifications and G displayed senders, using O(N + G) cached references. Existing notification order, closed-item animation data, first image/icon and urgency precedence are preserved. Lock-screen sender ordering retains its original active-notification traversal.
+
+Saved-profile membership and access-point lookup use cached Set/Map indexes. Index rebuilding takes O(S) or O(A) for S saved names and A access points, followed by expected O(1) lookups. This exchanges linear index memory for fewer repeated scans. Index bindings track list mutations, SSID changes and profile updates.
+
+The Wi-Fi popout uses bounded stable selection for its top K results. Time is O(A × K), which is O(A) for the fixed K = 8, with O(K) temporary storage. The previous implementation copied and fully sorted all A entries, taking O(A log A) time and O(A) temporary storage. A fast rejection against the current last result avoids most insertion scans. Active connections stay first and equal-signal ties retain source order.
+
+### Synthetic algorithm measurements
+
+Node v22.23.2, three warmups and median of nine runs, comparing the previous operations with the actual new helper functions. Profile timing includes index construction. These deliberately large fixtures measure JavaScript algorithm scaling. They do not measure whole-desktop CPU, battery use, QML-engine speed or retained memory.
+
+| Workload | Before | After | Ratio |
+| --- | ---: | ---: | ---: |
+| 3000 notifications / 60 senders | 2.993 ms | 0.188 ms | 15.9× |
+| 1000 profiles + SSIDs / 5000 lookups | 228.227 ms | 0.697 ms | 327.6× |
+| top 8 of 3000 APs | 1.145 ms | 0.461 ms | 2.5× |
+
+The temporary benchmark driver and raw results are in `.local/optimization/`. Durable correctness checks run through `shell/tests/services.py`, covering notification close/rename metadata, typed-list mutations, renamed and duplicate SSIDs, profile normalization and stable bounded ranking. The private session, notification lifecycle and audio-capture fixture passed. The smoke suite passed 164 checks. No whole-desktop speedup or memory reduction is inferred from these timings.
+
+The Performance tab telemetry timers now read screen-specific configuration through their owning visual item. The final lean fixture reported zero Config.dashboard/QQmlTimer, type, reference or binding-loop warnings for this path.

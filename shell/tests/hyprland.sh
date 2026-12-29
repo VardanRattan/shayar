@@ -5,7 +5,7 @@ stage=$(realpath -e "${1:?supply staged install root}")
 repo=$(realpath "$(dirname "$0")/../..")
 weston=${WESTON_PREFIX:-/usr}
 niri=${NIRI_BIN:-/usr/bin/niri}
-[[ -x $weston/bin/weston && -x $niri ]] || { echo "Need Weston and Niri" >&2; exit 1; }
+[[ -x $niri && ( ${SHAYAR_PREVIEW:-0} == 1 || -x $weston/bin/weston ) ]] || { echo "Need Niri and Weston for headless tests" >&2; exit 1; }
 # Keep the path short enough for Hyprland's Unix socket names.
 if [[ ${2:-} == standalone ]]; then
     work=${SHAYAR_TEST_HOME:?use standalone.sh}
@@ -17,7 +17,7 @@ fi
 echo "Nested test logs in $work"
 cd "$work"
 ulimit -c 0
-mkdir -m700 run bin checkout
+mkdir -m700 -p run bin checkout
 cp "$repo/shell/tests/"{mock_power,mock_player,sample}.py .
 if [[ ${SHAYAR_PACKAGE_TEST:-} != 1 ]]; then
     cp -a "$repo/scripts" "$repo/config" checkout/
@@ -68,7 +68,7 @@ fi
 mkdir -p .local/state/caelestia/wallpaper
 printf '%s\n' "$stage/etc/xdg/quickshell/shayar/assets/wallpaper.webp" > .local/state/caelestia/wallpaper/path.txt
 env -i HOME="$work" TMPDIR="$work" PATH="$work/bin:$work/.local/bin:/usr/bin" LANG=C.UTF-8 USER=shayar \
-    SHAYAR_PACKAGE_TEST="${SHAYAR_PACKAGE_TEST:-}" SHAYAR_PROBE="${SHAYAR_PROBE:-}" \
+    SHAYAR_PACKAGE_TEST="${SHAYAR_PACKAGE_TEST:-}" SHAYAR_PROBE="${SHAYAR_PROBE:-}" SHAYAR_PREVIEW="${SHAYAR_PREVIEW:-0}" \
     SHELL=/bin/bash XDG_RUNTIME_DIR="$work/run" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" \
     HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_CRASHREPORTER=1 \
     AQ_DRM_DEVICES="$work/no-device" dbus-run-session -- bash -seuo pipefail -- "$stage" "$weston" "$niri" "${2:-smoke}" <<'SESSION'
@@ -124,15 +124,21 @@ jq -e '[.[].info.props? | select(.["media.class"] == "Audio/Sink") | .["node.nam
 echo "PASS isolated PipeWire graph"
 
 # Weston provides a headless output. Niri exposes xdg_wm_base v6 to Hyprland.
-map=
-for f in "$weston"/lib/{weston,libweston-*}/*.so; do map+="${f##*/}=$f;"; done
-WESTON_MODULE_MAP="$map" LD_LIBRARY_PATH="$weston/lib:$weston/lib/weston" \
-    "$weston/bin/weston" --no-config -B headless --renderer=gl --shell=kiosk \
-    --width=1600 --height=1000 --idle-time=0 -S wayland-1 >weston.log 2>&1 &
-pids+=("$!")
-wait_for test -S run/wayland-1
+if [[ $SHAYAR_PREVIEW == 1 ]]; then
+    parent_socket=host-display
+else
+    parent_socket=wayland-1
+    map=
+    for f in "$weston"/lib/{weston,libweston-*}/*.so; do map+="${f##*/}=$f;"; done
+    WESTON_MODULE_MAP="$map" LD_LIBRARY_PATH="$weston/lib:$weston/lib/weston" \
+        "$weston/bin/weston" --no-config -B headless --renderer=gl --shell=kiosk \
+        --width=1600 --height=1000 --idle-time=0 -S wayland-1 >weston.log 2>&1 &
+    pids+=("$!")
+    wait_for test -S run/wayland-1
+fi
 touch config.kdl
-WAYLAND_DISPLAY=wayland-1 "$niri" -c "$HOME/config.kdl" -- sh -c 'echo "$WAYLAND_DISPLAY" > "$HOME/niri-display"' >niri.log 2>&1 &
+WAYLAND_DISPLAY="$parent_socket" "$niri" -c "$HOME/config.kdl" -- sh -c 'echo "$WAYLAND_DISPLAY" > "$HOME/niri-display"' >niri.log 2>&1 &
+niri_pid=$!
 pids+=("$!")
 wait_for test -s niri-display
 parent=$(cat niri-display)
@@ -144,6 +150,15 @@ hl.on("hyprland.start",function()
     hl.exec_cmd([[printf '%s\n' "$WAYLAND_DISPLAY" "$HYPRLAND_INSTANCE_SIGNATURE" > "$HOME/nested.env"]])
 end)
 LUA
+if [[ $SHAYAR_PREVIEW == 1 ]]; then
+    cat >>hyprland.lua <<'LUA'
+hl.bind("CTRL + D", hl.dsp.exec_cmd("qs -c caelestia ipc call drawers toggle dashboard"))
+hl.bind("CTRL + N", hl.dsp.exec_cmd("qs -c caelestia ipc call drawers toggle sidebar"))
+hl.bind("CTRL + Space", hl.dsp.exec_cmd("qs -c caelestia ipc call drawers toggle launcher"))
+hl.bind("CTRL + W", hl.dsp.exec_cmd("shayar-wallpaper"))
+hl.bind("CTRL + P", hl.dsp.exec_cmd("qs -c caelestia ipc call nexus displays"))
+LUA
+fi
 WAYLAND_DISPLAY="$parent" Hyprland -c "$HOME/hyprland.lua" >hypr.log 2>&1 &
 pids+=("$!")
 wait_for test -s nested.env
@@ -244,6 +259,14 @@ qs list -a -j >instances.json
 jq -e --argjson pid "$fork" 'length == 1 and .[0].pid == $pid' instances.json >/dev/null
 if link --shell-stage "$stage"; then echo "Switched while running" >&2; exit 1; fi
 echo "PASS single instance and live-switch refusal"
+if [[ $SHAYAR_PREVIEW == 1 ]]; then
+    notify-send -a Calendar -t 0 "Studio session" "Meeting starts at four"
+    notify-send -a Messages -t 0 "A new message" "Are we still on for today?"
+    ipc toggle sidebar
+    echo "Preview ready. Close the Niri window to exit."
+    wait "$niri_pid" || true
+    exit 0
+fi
 if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
     stats() { timeout 4 qs -c caelestia ipc call shayarTest stats; }
     stats >startup.json
@@ -262,7 +285,9 @@ if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
             .resourceInterval == $config[0].dashboard.resourceUpdateInterval
         ' startup.json >/dev/null
         echo "PASS native settings from SHAYAR_PROFILE"
-        jq -e '.history == 100 and .activeAges == 0 and .expiry == 0 and .restored == 100 and (.sharedAge | not)' startup.json >/dev/null
+        jq -e '.history == 0 and .activeAges == 0 and .expiry == 0 and (.sharedAge | not)' startup.json >/dev/null
+        notify-send -t 0 'Session fixture'
+        sleep .3
         jq -e '.network == 1' idle.json >/dev/null
         [[ $(wc -l < nmcli.log) == 3 ]]
         [[ $(timeout 3 qs -c caelestia ipc call shayarTest weather) == true ]]
@@ -275,16 +300,20 @@ if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
         stats | jq -e '.sharedAge | not' >/dev/null
         timeout 3 notify-send -t 1500 'Expiry fixture'
         sleep .3
-        stats | jq -e '.history == 101 and .expiry == 1 and .sharedAge' >/dev/null
+        stats | jq -e '.history == 2 and .expiry == 1 and .sharedAge' >/dev/null
         sleep 2
         stats | jq -e '.expiry == 0 and (.sharedAge | not)' >/dev/null
-        jq -e 'length == 101 and all(.[]; has("notificationId") and (has("id") | not))
-            and ([.[] | select(.summary == "Test") | .notificationId] | sort) == ([range(100) | tostring] | sort)' \
-            .local/state/caelestia/notifs.json >/dev/null
-        echo "PASS restored history, sidebar lifecycle and live popup expiry"
+        jq -e 'length == 100 and all(.[]; has("id"))' .local/state/caelestia/notifs.json >/dev/null
+        echo "PASS session-only history, sidebar lifecycle and popup expiry"
         timeout 3 qs -c caelestia ipc call shayarTest launcherCommands >launcher.json
         jq -e 'contains([["shayar-wallpaper","--random"], ["shayar","shell","nexus","open"]])' launcher.json >/dev/null
         echo "PASS native launcher defaults"
+        shayar-wallpaper
+        [[ $(ipc isOpen launcher) == 1 ]]
+        sleep .5
+        ipc toggle launcher
+        [[ $(ipc isOpen launcher) == 0 ]]
+        echo "PASS native wallpaper picker"
         # Use the private Wayland selection and a disposable cliphist database.
         printf 'Shayar clipboard fixture' | cliphist store
         printf '#!/usr/bin/bash\ncut -f1\n' >bin/fuzzel
@@ -310,9 +339,14 @@ if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
     echo "GPU samples after opening $(gpu_samples)"
     if [[ $SHAYAR_PROBE == current ]]; then
         tabs() { timeout 3 qs -c caelestia ipc call testTabs "$@"; }
-        for tab in 0 1 2 3 0; do
+        tested_performance=false
+        tabs_to_test=(0 1 2)
+        if jq -e '.dashboard.showWeather != false' .config/caelestia/shell.json >/dev/null; then
+            tabs_to_test+=(3)
+        fi
+        for tab in "${tabs_to_test[@]}" 0; do
             tabs select "$tab"
-            if [[ $tab == 3 ]]; then
+            if [[ $tab != 2 && -z ${performance_samples:-} && $tested_performance == true ]]; then
                 # A query already launched on Performance can finish during the tab switch.
                 sleep .3
                 performance_samples=$(gpu_samples)
@@ -322,6 +356,7 @@ if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
             echo "Tab $tab active panes $panes GPU samples $(gpu_samples)"
             [[ $panes == "[$tab]" ]]
             if [[ $tab == 2 ]]; then
+                tested_performance=true
                 [[ $(gpu_samples) -ge 1 ]]
             elif [[ -n ${performance_samples:-} ]]; then
                 [[ $(gpu_samples) == "$performance_samples" ]]
@@ -329,6 +364,10 @@ if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
                 [[ $(gpu_samples) == 0 ]]
             fi
         done
+        # Compact dashboards expose playback on the dedicated Media tab.
+        tabs select 1
+        sleep 1
+        [[ $(tabs panes) == '[1]' ]]
     fi
     python mock_player.py >player.log 2>&1 &
     pids+=("$!")
@@ -354,9 +393,9 @@ if [[ $mode == standalone && -n $SHAYAR_PROBE ]]; then
     fi
     grep -oE 'shayarProbe (opened|closed) [a-zA-Z/]+( [0-9]+ ms)?' fork.log
     if [[ $SHAYAR_PROBE == current ]]; then
-        opens=$(grep -c 'shayarProbe opened dashboard/dash/Media' fork.log)
+        opens=$(grep -c 'shayarProbe opened dashboard/Media$' fork.log)
         [[ $opens -ge 2 ]]
-        [[ $(grep -c 'shayarProbe closed dashboard/dash/Media' fork.log) == $opens ]]
+        [[ $(grep -c 'shayarProbe closed dashboard/Media ' fork.log) == $opens ]]
         if grep -Eq 'shayarProbe opened (nexus/|background/)' fork.log; then
             echo "Unexpected settings or background visualiser load" >&2
             exit 1
@@ -388,10 +427,10 @@ for drawer in launcher utilities sidebar session osd bar; do
 done
 source .config/shayar/scripts/shayar-notification-handler
 notify_user --app "Shayar fixture" --summary "Nested Shayar test" --message "Private notification" --time 0
-wait_for grep -q 'Nested Shayar test' .local/state/caelestia/notifs.json
-jq -e 'any(.[]; .summary == "Nested Shayar test" and .body == "Private notification" and .appName == "Shayar fixture")' \
-    .local/state/caelestia/notifs.json >/dev/null
-echo "PASS notification helper and storage"
+sleep .5
+[[ $(qs -c caelestia ipc call notifs count) == 1 ]]
+[[ ! -e .local/state/caelestia/notifs.json ]]
+echo "PASS notification helper and session-only history"
 brightness() { timeout 3 qs -c caelestia ipc call brightness "$@"; }
 [[ $(brightness getFor WAYLAND-1) == 0.5 ]]
 brightness setFor WAYLAND-1 40%

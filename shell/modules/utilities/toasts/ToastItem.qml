@@ -16,7 +16,7 @@ StyledRect {
     anchors.right: parent.right
     implicitHeight: layout.implicitHeight + Tokens.padding.large
 
-    radius: Tokens.rounding.large
+    radius: 10
     color: {
         if (root.modelData.type === Toast.Success)
             return Colours.palette.m3successContainer;
@@ -36,15 +36,23 @@ StyledRect {
             colour = Colours.palette.m3secondaryContainer;
         if (root.modelData.type === Toast.Error)
             colour = Colours.palette.m3error;
-        return Qt.alpha(colour, 0.3);
+        return Qt.alpha(colour, 0.35);
     }
 
-    Elevation {
-        anchors.fill: parent
-        radius: parent.radius
-        opacity: parent.opacity
-        z: -1
-        level: 3
+    StyledRect {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 2
+        color: {
+            if (root.modelData.type === Toast.Success)
+                return Colours.palette.m3success;
+            if (root.modelData.type === Toast.Warning)
+                return Colours.palette.m3secondary;
+            if (root.modelData.type === Toast.Error)
+                return Colours.palette.m3error;
+            return Colours.palette.m3primary;
+        }
     }
 
     RowLayout {
@@ -57,7 +65,7 @@ StyledRect {
         spacing: Tokens.spacing.medium
 
         StyledRect {
-            radius: Tokens.rounding.large
+            radius: 8
             color: {
                 if (root.modelData.type === Toast.Success)
                     return Colours.palette.m3success;

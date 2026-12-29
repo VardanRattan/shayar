@@ -68,7 +68,7 @@ Item {
             const width = (root.nonAnimWidth - bar.spacing * (bar.count - 1)) / bar.count;
             return width;
         }
-        implicitHeight: 3
+        implicitHeight: 2
 
         x: {
             const tab = bar.currentItem;

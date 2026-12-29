@@ -11,7 +11,8 @@ Item {
     id: root
 
     required property var list
-    readonly property string math: list.search.text.slice(`${GlobalConfig.launcher.actionPrefix}calc `.length)
+    readonly property string math: list.search.text.startsWith(GlobalConfig.launcher.actionPrefix)
+        ? list.search.text.slice(`${GlobalConfig.launcher.actionPrefix}calc `.length) : list.search.text
 
     function onClicked(): void {
         Quickshell.execDetached(["wl-copy", Qalculator.rawResult]);

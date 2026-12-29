@@ -11,7 +11,7 @@ python - "$qml" <<'PY'
 from pathlib import Path
 import sys
 root = Path(sys.argv[1])
-for module in ("nexus/Nexus", "background/Visualiser", "dashboard/Performance",
+for module in ("nexus/Nexus", "background/Visualiser", "dashboard/Performance", "dashboard/Media",
                "dashboard/media/CoverVisualiser", "dashboard/media/Details", "dashboard/dash/Media"):
     p = root / "modules" / (module + ".qml")
     marker = "    id: root"

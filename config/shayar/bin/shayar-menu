@@ -36,7 +36,7 @@ if [ -d "$ITEM_DIR" ]; then
     done
 fi
 
-chosen=$(printf '%s\n' "${entries[@]}" | fuzzel --dmenu -p "Shayar > ") || exit 0
+chosen=$(printf '%s\n' "${entries[@]}" | fuzzel --dmenu --prompt="Menu  ›  " --placeholder="Filter actions...") || exit 0
 [[ -n $chosen ]] || exit 0
 for entry in "${entries[@]}"; do
     if [[ $entry == "$chosen" ]]; then

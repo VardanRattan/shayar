@@ -33,6 +33,8 @@ Use `python3 shell/tests/recorder.py` for recording changes. It uses a fake reco
 
 For native changes, rebuild the staged shell. Check formatting on the QML files you touched with `"$(qmake6 -query QT_INSTALL_BINS)/qmlformat" path/to/file.qml | diff -u path/to/file.qml -`. For QML changes, test the affected drawer and its close/reopen behavior. Preserve existing IPC names and verify both shell modes when changing the bridge.
 
+For service changes, `shell/tests/services.py` exercises delayed work, credential preservation, wallpaper retry and settings routing using fake command results. `shell/tests/login_theme.py` checks palette generation and preview preparation without sudo. Both run through the smoke suite.
+
 ## Pull requests
 
 - Keep behavior changes focused. Include a regression check when practical.

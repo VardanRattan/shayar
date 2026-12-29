@@ -95,10 +95,10 @@ QtObject {
 
         // System
         Component {
-            PlaceholderComp {}
+            UpdatesPage {}
         },
         Component {
-            PlaceholderComp {}
+            DisplayPage {}
         },
 
         // Shell

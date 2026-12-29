@@ -15,11 +15,6 @@ RowLayout {
         Layout.fillWidth: true
         spacing: Tokens.spacing.medium
 
-        WeatherInfo {
-            Layout.fillWidth: true
-            rootHeight: root.height
-        }
-
         Fetch {
             Layout.fillWidth: true
             rootHeight: root.height
@@ -44,13 +39,12 @@ RowLayout {
             Layout.fillWidth: true
         }
 
-        StyledRect {
+        PanelSurface {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             bottomRightRadius: Tokens.rounding.extraLarge
             radius: Tokens.rounding.medium
-            color: Colours.tPalette.m3surfaceContainer
 
             NotifDock {
                 lock: root.lock

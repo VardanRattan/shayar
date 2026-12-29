@@ -8,16 +8,13 @@ import qs.components.controls
 import qs.services
 import qs.utils
 
-StyledRect {
+PanelSurface {
     id: root
 
     readonly property color accent: Colours.palette.m3tertiary
 
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.medium
-
-    implicitWidth: layout.implicitWidth + Tokens.padding.extraLargeIncreased * 2
-    implicitHeight: layout.implicitHeight + Tokens.padding.large * 2
+    implicitWidth: layout.implicitWidth + root.inset * 2
+    implicitHeight: layout.implicitHeight + root.inset * 2
 
     ServiceRef {
         service: Memory
@@ -27,29 +24,31 @@ StyledRect {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Tokens.spacing.extraSmall
+        spacing: Tokens.spacing.small
 
         RowLayout {
-            Layout.leftMargin: -Tokens.padding.extraSmall
-            spacing: Tokens.spacing.small
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Tokens.spacing.extraSmall
 
             MaterialIcon {
                 text: "memory_alt"
                 fill: 1
                 color: root.accent
-                fontStyle: Tokens.font.icon.builders.medium.weight(Font.DemiBold).build() // DemiBold to fix fill issues
+                fontStyle: Tokens.font.icon.medium
             }
 
             StyledText {
                 text: Tr.tr("Memory")
-                font: Tokens.font.title.medium
+                font: Tokens.font.title.small
+                color: Colours.palette.m3onSurface
             }
         }
 
         CircularProgress {
-            Layout.topMargin: Tokens.spacing.large
+            Layout.topMargin: Tokens.spacing.extraSmall
             Layout.alignment: Qt.AlignHCenter
-            implicitSize: usageColumn.implicitHeight + thickness + Tokens.padding.largeIncreased * 2
+            implicitSize: usageColumn.implicitHeight + thickness + Tokens.padding.large * 2
+            strokeWidth: 4
             startAngle: -225
             sweepAngle: 270
 
@@ -64,20 +63,19 @@ StyledRect {
                 id: usageColumn
 
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: Tokens.padding.extraSmall
                 spacing: 0
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Strings.percentOne(Memory.percentage)
-                    font: Tokens.font.title.builders.large.width(90).build()
+                    font: Tokens.font.mono.builders.large.size(20).weight(Font.DemiBold).build()
                     color: root.accent
                 }
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: Tr.trCtx("Used", "memory used")
-                    font: Tokens.font.body.small
+                    text: Tr.trCtx("used", "memory used")
+                    font: Tokens.font.mono.builders.small.scale(0.85).build()
                     color: Colours.palette.m3onSurfaceVariant
                 }
             }
@@ -86,7 +84,8 @@ StyledRect {
         StyledText {
             Layout.alignment: Qt.AlignHCenter
             text: Units.formatKibUsage(Memory.used, Memory.total)
-            font: Tokens.font.body.medium
+            font: Tokens.font.mono.small
+            color: Colours.palette.m3onSurfaceVariant
         }
     }
 }

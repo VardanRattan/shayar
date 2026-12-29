@@ -20,19 +20,42 @@ Singleton {
     property list<NotifData> list: []
     readonly property list<NotifData> notClosed: list.filter(n => !n.closed)
     readonly property list<NotifData> popups: list.filter(n => n.popup)
+    readonly property var groups: groupNotifications(list)
 
-    // History entries have no active expiration. Update their labels together
+    // Build once per notification change, shared by the sidebar and lock screen.
+    function groupNotifications(items: var): var {
+        const groups = new Map();
+        for (const notification of items) {
+            let group = groups.get(notification.appName);
+            if (!group) {
+                group = {all: [], active: [], image: "", appIcon: "", urgency: NotificationUrgency.Low};
+                groups.set(notification.appName, group);
+            }
+            group.all.push(notification);
+            if (notification.closed)
+                continue;
+            group.active.push(notification);
+            if (!group.image && notification.image)
+                group.image = notification.image;
+            if (!group.appIcon && notification.appIcon)
+                group.appIcon = notification.appIcon;
+            if (notification.urgency === NotificationUrgency.Critical
+                    || (notification.urgency === NotificationUrgency.Normal && group.urgency !== NotificationUrgency.Critical))
+                group.urgency = notification.urgency;
+        }
+        return groups;
+    }
+
+    // Update notification labels together
     // when a surface displaying notification ages is open.
     property double ageReference: Date.now()
     readonly property Timer ageClock: Timer {
-        running: root.list.length > 0 && (root.popups.length > 0 || ShellState.anySidebarOpen() || SessionManager.locked)
+        running: root.list.length > 0 && (root.popups.length > 0 || ShellState.anySidebarOpen() || (SessionManager.locked && !Config.lock.hideNotifs))
         triggeredOnStart: true
         repeat: true
         interval: 30000
         onTriggered: root.ageReference = Date.now()
     }
-
-    property bool loaded
 
     function hasFullscreen(): bool {
         for (const monitor of Hypr.monitors.values) {
@@ -43,16 +66,20 @@ Singleton {
     }
 
     function shouldShowPopup(): bool {
-        if (PersistentState.doNotDisturb || ShellState.anySidebarOpen())
+        if (PersistentState.doNotDisturb || ShellState.anySidebarOpen() || SessionManager.locked)
             return false;
         if (GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && hasFullscreen())
             return false;
         return true;
     }
 
-    onListChanged: {
-        if (loaded)
-            saveTimer.restart();
+    Connections {
+        function onLockedChanged(): void {
+            if (SessionManager.locked)
+                root.popups.forEach(n => n.popup = false);
+        }
+
+        target: SessionManager
     }
 
     Connections {
@@ -67,26 +94,6 @@ Singleton {
         }
 
         target: PersistentState
-    }
-
-    Timer {
-        id: saveTimer
-
-        interval: 1000
-        onTriggered: storage.setText(JSON.stringify(root.notClosed.map(n => ({
-                    time: n.time,
-                    notificationId: n.notificationId,
-                    summary: n.summary,
-                    body: n.body,
-                    appIcon: n.appIcon,
-                    appName: n.appName,
-                    image: n.image,
-                    expireTimeout: n.expireTimeout,
-                    urgency: n.urgency,
-                    resident: n.resident,
-                    hasActionIcons: n.hasActionIcons,
-                    actions: n.actions
-                }))))
     }
 
     NotificationServer {
@@ -108,34 +115,6 @@ Singleton {
                 notification: notif
             });
             root.list = [comp, ...root.list];
-        }
-    }
-
-    FileView {
-        id: storage
-
-        printErrors: false
-        path: `${Paths.state}/notifs.json`
-        onLoaded: {
-            const data = JSON.parse(text());
-            for (const notif of data) {
-                const properties = Object.assign({}, notif);
-
-                // Backwards compatibility for old notifications
-                if (properties.notificationId === undefined && properties.id !== undefined)
-                    properties.notificationId = properties.id;
-
-                delete properties.id;
-                root.list.push(notifComp.createObject(root, properties));
-            }
-            root.list.sort((a, b) => b.time - a.time);
-            root.loaded = true;
-        }
-        onLoadFailed: err => {
-            if (err === FileViewError.FileNotFound) {
-                root.loaded = true;
-                Qt.callLater(() => setText("[]"));
-            }
         }
     }
 
@@ -161,6 +140,10 @@ Singleton {
     }
 
     IpcHandler {
+        function count(): int {
+            return root.notClosed.length;
+        }
+
         function clear(): void {
             for (const notif of root.list.slice())
                 notif.close();

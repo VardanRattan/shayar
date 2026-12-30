@@ -12,7 +12,23 @@ source_dir="$(dirname "$(realpath "$0")")/../sddm"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/shayar/login"
 mkdir -p "$cache"
 cp "$source_dir/Main.qml" "$cache/Main.qml"
-cp "$(dirname "$source_dir")/assets/shayar.svg" "$cache/avatar.svg"
+avatar_src=""
+if [[ -f "$HOME/.face" ]]; then
+    avatar_src="$HOME/.face"
+elif [[ -f "$source_dir/avatar.jpg" ]]; then
+    avatar_src="$source_dir/avatar.jpg"
+else
+    avatar_src="$(dirname "$source_dir")/assets/shayar.svg"
+fi
+if command -v magick >/dev/null 2>&1 && [[ $avatar_src != *.svg ]]; then
+    magick "$avatar_src" -resize 256x256^ -gravity center -extent 256x256 \
+        \( +clone -threshold -1 -negate -fill white -draw "circle 128,128 128,0" \) \
+        -alpha off -compose CopyOpacity -composite "$cache/avatar.png"
+    cp "$cache/avatar.png" "$cache/avatar.svg"
+else
+    cp "$avatar_src" "$cache/avatar.png"
+    cp "$avatar_src" "$cache/avatar.svg"
+fi
 wallpaper_file="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt"
 wallpaper=""
 if [[ -f $wallpaper_file ]]; then
@@ -20,8 +36,16 @@ if [[ -f $wallpaper_file ]]; then
 fi
 [[ -f $wallpaper ]] || wallpaper="$source_dir/../wallpapers/default.png"
 [[ -f $wallpaper ]] || { printf 'No readable login wallpaper found\n' >&2; exit 1; }
-cp "$wallpaper" "$cache/wallpaper.png"
-cp "$wallpaper" "$cache/picture.png"
+if command -v magick >/dev/null 2>&1; then
+    magick "$wallpaper" "$cache/wallpaper.png"
+    cp "$cache/wallpaper.png" "$cache/picture.png"
+elif command -v convert >/dev/null 2>&1; then
+    convert "$wallpaper" "$cache/wallpaper.png"
+    cp "$cache/wallpaper.png" "$cache/picture.png"
+else
+    cp "$wallpaper" "$cache/wallpaper.png"
+    cp "$wallpaper" "$cache/picture.png"
+fi
 python3 "$source_dir/../scripts/login_theme.py" \
     "$source_dir/../themes/design-tokens.json" "$cache/theme.conf" \
     --palette "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json" \
@@ -33,7 +57,7 @@ if [[ ${1:-} == --preview ]]; then
     exec sddm-greeter-qt6 --test-mode --theme "$cache"
 fi
 sudo install -d /usr/share/sddm/themes/shayar-next /etc/sddm.conf.d
-sudo install -m644 "$cache/"{Main.qml,theme.conf,metadata.desktop,avatar.svg,wallpaper.png,picture.png} /usr/share/sddm/themes/shayar-next/
+sudo install -m644 "$cache/"{Main.qml,theme.conf,metadata.desktop,avatar.svg,avatar.png,wallpaper.png,picture.png} /usr/share/sddm/themes/shayar-next/
 printf '[Theme]\nCurrent=shayar-next\n' > "$cache/zz-shayar.conf"
 sudo install -m644 "$cache/zz-shayar.conf" /etc/sddm.conf.d/zz-shayar.conf
 printf 'Shayar login installed for the next login.\n'

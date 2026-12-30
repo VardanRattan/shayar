@@ -12,6 +12,7 @@ import Shayar.Multimedia
 import Shayar.State
 import qs.components
 import qs.services
+import qs.modules.lock.center
 
 WlSessionLockSurface {
     id: root
@@ -303,71 +304,37 @@ WlSessionLockSurface {
             }
         }
 
-        // Animated colorful gradient greeting (gliding rainbow-pastel spectrum masked to text).
-        Item {
+        // Clean multilingual greeting with smooth single-hue dominant-color shimmer (matches SDDM, zero mask box).
+        StyledText {
+            id: greetText
             Layout.alignment: Qt.AlignHCenter
             Layout.bottomMargin: Tokens.spacing.extraSmall
-            implicitWidth: Math.min((root.screen?.width ?? 1280) - 96, Math.max(260, Math.ceil(greetText.implicitWidth) + 24))
-            implicitHeight: Math.ceil(greetText.implicitHeight) + 12
+            text: ambientClock.currentGreeting
+            font: Tokens.font.title.builders.large.size(64).weight(Font.DemiBold).letterSpacing(-1.2).build()
             opacity: ambientClock.greetOpacity
+            color: Colours.palette.m3primary
 
             transform: Translate {
                 y: ambientClock.greetShift
             }
 
-            // Text alpha mask directly on StyledText (no outer clip/box artifact).
-            StyledText {
-                id: greetText
-                anchors.centerIn: parent
-                text: ambientClock.currentGreeting
-                font: Tokens.font.title.builders.large.size(64).weight(Font.DemiBold).letterSpacing(-1.2).build()
-                color: "#ffffff"
-                visible: false
-                layer.enabled: true
-                layer.smooth: true
-            }
-
-            // Gliding dominant-UI-color gradient masked strictly through the text alpha.
-            Item {
-                id: greetShaderArea
-                width: Math.ceil(greetText.implicitWidth)
-                height: Math.ceil(greetText.implicitHeight)
-                anchors.centerIn: parent
-
-                layer.enabled: true
-                layer.smooth: true
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: greetText
-                    maskThresholdMin: 0.05
-                    maskSpreadAtMin: 0.9
-                    autoPaddingEnabled: false
+            SequentialAnimation on color {
+                running: !root.signInOpen && !UPower.onBattery && !Config.lock.hidden
+                loops: Animation.Infinite
+                ColorAnimation {
+                    to: Qt.lighter(Colours.palette.m3primary, 1.32)
+                    duration: 2200
+                    easing.type: Easing.InOutSine
                 }
-
-                Rectangle {
-                    id: greetGradient
-                    height: parent.height
-                    width: parent.width * 2.6
-
-                    property real phase: 0
-                    x: -phase * (width - parent.width)
-
-                    NumberAnimation on phase {
-                        running: !root.signInOpen && !UPower.onBattery && !Config.lock.hidden
-                        from: 0
-                        to: 1
-                        duration: 5000
-                        loops: Animation.Infinite
-                    }
-
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Colours.palette.m3primary }
-                        GradientStop { position: 0.25; color: Colours.palette.m3onSurface }
-                        GradientStop { position: 0.50; color: Colours.palette.m3tertiary }
-                        GradientStop { position: 0.75; color: Colours.palette.m3secondary }
-                        GradientStop { position: 1.0; color: Colours.palette.m3primary }
-                    }
+                ColorAnimation {
+                    to: Qt.darker(Colours.palette.m3primary, 1.25)
+                    duration: 2200
+                    easing.type: Easing.InOutSine
+                }
+                ColorAnimation {
+                    to: Colours.palette.m3primary
+                    duration: 1800
+                    easing.type: Easing.InOutSine
                 }
             }
         }
@@ -428,36 +395,17 @@ WlSessionLockSurface {
         }
     }
 
-    // Subtle bottom prompt on Stage 1.
-    StyledText {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Tokens.padding.extraLarge * 1.5
-        visible: !Config.lock.hidden && opacity > 0
-        opacity: root.signInOpen ? 0 : background.opacity * 0.72
-        text: Tr.tr("Press any key or click to unlock")
-        font: Tokens.font.mono.builders.small.scale(0.9).letterSpacing(0.8).build()
-        color: Colours.palette.m3onSurfaceVariant
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 200
-                easing.type: Easing.OutCubic
-            }
-        }
-    }
-
-    // Stage 2: crisp translucent glassy sign-in card (keeps Content mounted so PAM captures the first keystroke).
+    // Stage 2: spacious glassy sign-in card matching SDDM ditto (keeps PasswordInput mounted for first keystroke).
     StyledRect {
         id: lockContent
 
         anchors.centerIn: parent
-        width: Math.max(420, (root.screen?.width ?? 1280) - 96)
-        height: Math.max(360, (root.screen?.height ?? 900) - 96)
-        radius: 16
-        color: Qt.alpha(Colours.tPalette.m3surface, 0.78)
+        width: Math.min((root.screen?.width ?? 1280) - 96, 460)
+        height: lockCardForm.implicitHeight + 80
+        radius: 18
+        color: Qt.alpha(Colours.tPalette.m3surface, 0.80)
         border.width: 1
-        border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.34)
+        border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.45)
         visible: !Config.lock.hidden
         opacity: root.signInOpen ? 1 : 0
 
@@ -484,13 +432,48 @@ WlSessionLockSurface {
                 root.signInOpen = false;
         }
 
-        Content {
-            id: content
+        ColumnLayout {
+            id: lockCardForm
+            anchors.centerIn: parent
+            width: parent.width - 80
+            spacing: 18
 
-            anchors.fill: parent
-            anchors.margins: Tokens.padding.large
+            ProfilePic {
+                Layout.alignment: Qt.AlignHCenter
+                centerWidth: 92
+            }
 
-            lock: root
+            ColumnLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 4
+
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Quickshell.env("USER") || "shayar"
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.title.builders.large.size(26).weight(Font.DemiBold).build()
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Time.format("HH:mm") + "  ·  " + Time.format("dddd, d MMM")
+                    color: Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.mono.builders.small.build()
+                }
+            }
+
+            PasswordInput {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                centerScale: 1
+                centerWidth: 380
+                lock: root
+            }
+
+            StateMessage {
+                Layout.fillWidth: true
+                pam: root.pam
+            }
         }
     }
 }

@@ -395,13 +395,13 @@ WlSessionLockSurface {
         }
     }
 
-    // Stage 2: spacious glassy sign-in card matching SDDM ditto (keeps PasswordInput mounted for first keystroke).
+    // Stage 2: full glassy lock dashboard (keeps Content mounted so PAM captures the first keystroke).
     StyledRect {
         id: lockContent
 
         anchors.centerIn: parent
-        width: Math.min((root.screen?.width ?? 1280) - 96, 460)
-        height: lockCardForm.implicitHeight + 80
+        width: Math.max(420, (root.screen?.width ?? 1280) - 96)
+        height: Math.max(360, (root.screen?.height ?? 900) - 96)
         radius: 18
         color: Qt.alpha(Colours.tPalette.m3surface, 0.80)
         border.width: 1
@@ -432,48 +432,13 @@ WlSessionLockSurface {
                 root.signInOpen = false;
         }
 
-        ColumnLayout {
-            id: lockCardForm
-            anchors.centerIn: parent
-            width: parent.width - 80
-            spacing: 18
+        Content {
+            id: content
 
-            ProfilePic {
-                Layout.alignment: Qt.AlignHCenter
-                centerWidth: 92
-            }
+            anchors.fill: parent
+            anchors.margins: Tokens.padding.large
 
-            ColumnLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 4
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: Quickshell.env("USER") || "shayar"
-                    color: Colours.palette.m3onSurface
-                    font: Tokens.font.title.builders.large.size(26).weight(Font.DemiBold).build()
-                }
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: Time.format("HH:mm") + "  ·  " + Time.format("dddd, d MMM")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.mono.builders.small.build()
-                }
-            }
-
-            PasswordInput {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.fillWidth: true
-                centerScale: 1
-                centerWidth: 380
-                lock: root
-            }
-
-            StateMessage {
-                Layout.fillWidth: true
-                pam: root.pam
-            }
+            lock: root
         }
     }
 }

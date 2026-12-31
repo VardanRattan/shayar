@@ -279,12 +279,12 @@ Rectangle {
         }
     }
 
-    // Stage 2: spacious glassy sign-in card with inline pill-free hairline password input.
+    // Stage 2: 3-column bento visual twin of Lock Screen Content.qml (equal balanced side columns).
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 96, 460)
-        height: form.implicitHeight + 80
+        width: Math.max(420, root.width - 96)
+        height: Math.max(360, root.height - 96)
         radius: 18
         color: Qt.alpha(config.panelColor, 0.80)
         border.width: 1
@@ -298,128 +298,401 @@ Rectangle {
         }
         Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
-        ColumnLayout {
-            id: form
-            anchors.centerIn: parent
-            width: parent.width - 80
-            spacing: 18
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: 36
+            spacing: 32
 
-            // Circular avatar badge with accent ring halo.
-            Item {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 92
-                Layout.preferredHeight: 92
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: Qt.alpha(config.accentColor, 0.72)
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 5
-                    radius: width / 2
-                    color: config.accentColor
-
-                    Image {
-                        anchors.fill: parent
-                        source: "avatar.png"
-                        fillMode: Image.PreserveAspectCrop
-                        smooth: true
-                    }
-                }
-            }
-
+            // Left column: Fetch-style info card + Shayar emblem card.
             ColumnLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 4
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: root.account
-                    color: config.textColor
-                    font.family: config.fontFamily || "Geist"
-                    font.pixelSize: 26
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: Qt.formatTime(root.now, "HH:mm") + "  ·  " + Qt.formatDate(root.now, "dddd, d MMM")
-                    color: config.mutedColor
-                    font.family: "Geist Mono"
-                    font.pixelSize: 12
-                }
-            }
-
-            // Sleek inline password row with integrated arrow submit button.
-            Rectangle {
+                visible: root.width >= 1020
                 Layout.fillWidth: true
-                Layout.preferredHeight: 48
-                radius: 12
-                color: Qt.alpha(config.fieldColor, 0.90)
-                border.width: 1
-                border.color: password.activeFocus ? config.accentColor : Qt.alpha(config.outlineColor, 0.45)
+                Layout.preferredWidth: 0
+                Layout.fillHeight: true
+                spacing: 16
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 6
-                    spacing: 8
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: fetchCol.implicitHeight + 48
+                    radius: 12
+                    color: Qt.alpha(config.fieldColor, 0.72)
+                    border.width: 1
+                    border.color: Qt.alpha(config.outlineColor, 0.30)
 
-                    Controls.TextField {
-                        id: password
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        echoMode: TextInput.Password
-                        placeholderText: "Password"
-                        placeholderTextColor: config.mutedColor
-                        color: config.textColor
-                        font.family: config.fontFamily || "Geist"
-                        font.pixelSize: 14
-                        enabled: !root.pending
-                        background: Item {}
-
-                        Keys.onReturnPressed: root.login()
-                        Keys.onEnterPressed: root.login()
-                        Keys.onEscapePressed: root.showWelcome()
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 36
-                        Layout.preferredHeight: 36
-                        radius: 8
-                        color: password.text.length > 0 ? config.accentColor : Qt.alpha(config.outlineColor, 0.25)
+                    ColumnLayout {
+                        id: fetchCol
+                        anchors.fill: parent
+                        anchors.margins: 24
+                        spacing: 11
 
                         Text {
-                            anchors.centerIn: parent
-                            text: root.pending ? "…" : "→"
-                            color: password.text.length > 0 ? config.accentTextColor : config.mutedColor
+                            text: "SYSTEM"
+                            color: config.accentColor
+                            font.family: "Geist Mono"
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            font.letterSpacing: 1.8
+                            Layout.bottomMargin: 4
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "USER"; color: config.mutedColor; font.family: "Geist Mono"; font.pixelSize: 12; Layout.fillWidth: true }
+                            Text { text: root.account; color: config.textColor; font.family: "Geist Mono"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.alpha(config.outlineColor, 0.25) }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "SESSION"; color: config.mutedColor; font.family: "Geist Mono"; font.pixelSize: 12; Layout.fillWidth: true }
+                            Text {
+                                text: root.sessionIndex >= 0 ? "Hyprland" : "Unavailable"
+                                color: root.sessionIndex >= 0 ? config.textColor : config.errorColor
+                                font.family: "Geist Mono"
+                                font.pixelSize: 12
+                            }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.alpha(config.outlineColor, 0.25) }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "DESKTOP"; color: config.mutedColor; font.family: "Geist Mono"; font.pixelSize: 12; Layout.fillWidth: true }
+                            Text { text: "Shayar"; color: config.textColor; font.family: "Geist Mono"; font.pixelSize: 12 }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 12
+                    color: Qt.alpha(config.fieldColor, 0.72)
+                    border.width: 1
+                    border.color: Qt.alpha(config.outlineColor, 0.30)
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        spacing: 14
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 72
+                            Layout.preferredHeight: 72
+                            radius: 36
+                            color: config.accentColor
+
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 17
+                                source: "logo.svg"
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                            }
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Shayar"
+                            color: config.textColor
                             font.family: config.fontFamily || "Geist"
                             font.pixelSize: 18
                             font.weight: Font.Medium
                         }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: password.text.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: root.login()
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: Qt.formatDate(root.now, "d MMMM yyyy")
+                            color: config.mutedColor
+                            font.family: "Geist Mono"
+                            font.pixelSize: 12
                         }
                     }
                 }
             }
 
-            Text {
+            // Center column: exact Lock Screen Center.qml order (Clock -> Date -> Taki Avatar -> Password).
+            Item {
+                Layout.preferredWidth: root.width >= 1020 ? 380 : -1
+                Layout.fillWidth: root.width < 1020
+                Layout.fillHeight: true
+
+                ColumnLayout {
+                    id: form
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, 360)
+                    spacing: 18
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Qt.formatTime(root.now, "HH:mm")
+                        color: config.textColor
+                        font.family: "Geist Mono"
+                        font.pixelSize: 64
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: -2
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: -12
+                        text: Qt.formatDate(root.now, "dddd · d MMM").toUpperCase()
+                        color: config.mutedColor
+                        font.family: "Geist Mono"
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        font.letterSpacing: 1.8
+                    }
+
+                    // Circular Taki avatar with crisp 2px accent ring halo.
+                    Item {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 16
+                        Layout.bottomMargin: 8
+                        Layout.preferredWidth: 128
+                        Layout.preferredHeight: 128
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: Qt.alpha(config.accentColor, 0.72)
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 5
+                            radius: width / 2
+                            color: config.accentColor
+
+                            Image {
+                                anchors.fill: parent
+                                source: "avatar.png"
+                                fillMode: Image.PreserveAspectCrop
+                                smooth: true
+                            }
+                        }
+                    }
+
+                    // Sleek inline password row with smooth focus border & integrated arrow button.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 50
+                        radius: 10
+                        color: Qt.alpha(config.fieldColor, 0.90)
+                        border.width: 1
+                        border.color: password.activeFocus ? config.accentColor : Qt.alpha(config.outlineColor, 0.45)
+
+                        Behavior on border.color {
+                            ColorAnimation { duration: 140 }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 6
+                            spacing: 8
+
+                            Controls.TextField {
+                                id: password
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                echoMode: TextInput.Password
+                                placeholderText: "Password"
+                                placeholderTextColor: config.mutedColor
+                                color: config.textColor
+                                font.family: config.fontFamily || "Geist"
+                                font.pixelSize: 14
+                                enabled: !root.pending
+                                background: Item {}
+
+                                Keys.onReturnPressed: root.login()
+                                Keys.onEnterPressed: root.login()
+                                Keys.onEscapePressed: root.showWelcome()
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 38
+                                Layout.preferredHeight: 38
+                                radius: 8
+                                color: password.text.length > 0 ? config.accentColor : Qt.alpha(config.outlineColor, 0.25)
+                                scale: submitMouse.pressed ? 0.94 : 1.0
+
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on scale { NumberAnimation { duration: 100 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    anchors.verticalCenterOffset: -1
+                                    text: root.pending ? "…" : "→"
+                                    color: password.text.length > 0 ? config.accentTextColor : config.mutedColor
+                                    font.family: config.fontFamily || "Geist"
+                                    font.pixelSize: 18
+                                    font.weight: Font.Medium
+                                }
+
+                                MouseArea {
+                                    id: submitMouse
+                                    anchors.fill: parent
+                                    cursorShape: password.text.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: root.login()
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: root.errorText !== ""
+                        text: root.errorText
+                        color: config.errorColor
+                        font.family: "Geist Mono"
+                        font.pixelSize: 12
+                    }
+                }
+            }
+
+            // Right column: Power card (Resources slot) + Status card (NotifDock slot).
+            ColumnLayout {
+                visible: root.width >= 1020
                 Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                visible: root.errorText !== ""
-                text: root.errorText
-                color: config.errorColor
-                font.family: "Geist Mono"
-                font.pixelSize: 12
+                Layout.preferredWidth: 0
+                Layout.fillHeight: true
+                spacing: 16
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: sysCol.implicitHeight + 48
+                    radius: 12
+                    color: Qt.alpha(config.fieldColor, 0.72)
+                    border.width: 1
+                    border.color: Qt.alpha(config.outlineColor, 0.30)
+
+                    ColumnLayout {
+                        id: sysCol
+                        anchors.fill: parent
+                        anchors.margins: 24
+                        spacing: 12
+
+                        Text {
+                            text: "POWER"
+                            color: config.accentColor
+                            font.family: "Geist Mono"
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            font.letterSpacing: 1.8
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 54
+                                radius: 10
+                                color: restartArea.containsMouse ? Qt.alpha(config.accentColor, 0.16) : Qt.alpha(config.panelColor, 0.65)
+                                border.width: 1
+                                border.color: restartArea.containsMouse ? Qt.alpha(config.accentColor, 0.55) : Qt.alpha(config.outlineColor, 0.35)
+                                scale: restartArea.pressed ? 0.97 : 1.0
+
+                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Behavior on scale { NumberAnimation { duration: 100 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Restart"
+                                    color: config.textColor
+                                    font.family: config.fontFamily || "Geist"
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
+                                }
+
+                                MouseArea {
+                                    id: restartArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: sddm.reboot()
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 54
+                                radius: 10
+                                color: powerArea.containsMouse ? Qt.alpha(config.errorColor, 0.18) : Qt.alpha(config.panelColor, 0.65)
+                                border.width: 1
+                                border.color: powerArea.containsMouse ? Qt.alpha(config.errorColor, 0.55) : Qt.alpha(config.outlineColor, 0.35)
+                                scale: powerArea.pressed ? 0.97 : 1.0
+
+                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Behavior on scale { NumberAnimation { duration: 100 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Shut down"
+                                    color: powerArea.containsMouse ? config.errorColor : config.textColor
+                                    font.family: config.fontFamily || "Geist"
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
+                                }
+
+                                MouseArea {
+                                    id: powerArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: sddm.powerOff()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 12
+                    color: Qt.alpha(config.fieldColor, 0.72)
+                    border.width: 1
+                    border.color: Qt.alpha(config.outlineColor, 0.30)
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        spacing: 10
+
+                        Image {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 56
+                            Layout.preferredHeight: 56
+                            source: "logo.svg"
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            opacity: 0.72
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Ready to sign in"
+                            color: config.textColor
+                            font.family: config.fontFamily || "Geist"
+                            font.pixelSize: 15
+                            font.weight: Font.Medium
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: root.account + " · " + (root.sessionIndex >= 0 ? "Hyprland" : "No session")
+                            color: config.mutedColor
+                            font.family: "Geist Mono"
+                            font.pixelSize: 12
+                        }
+                    }
+                }
             }
         }
     }

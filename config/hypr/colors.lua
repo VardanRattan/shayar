@@ -1,102 +1,102 @@
 
-background = "rgba(1a1111ff)"
+background = "rgba(1a120eff)"
 
 error = "rgba(ffb4abff)"
 
 error_container = "rgba(93000aff)"
 
-inverse_on_surface = "rgba(382e2eff)"
+inverse_on_surface = "rgba(382e2aff)"
 
-inverse_primary = "rgba(8f4a4bff)"
+inverse_primary = "rgba(8d4e2bff)"
 
-inverse_surface = "rgba(f0dedeff)"
+inverse_surface = "rgba(f0dfd8ff)"
 
-on_background = "rgba(f0dedeff)"
+on_background = "rgba(f0dfd8ff)"
 
 on_error = "rgba(690005ff)"
 
 on_error_container = "rgba(ffdad6ff)"
 
-on_primary = "rgba(561d20ff)"
+on_primary = "rgba(542103ff)"
 
-on_primary_container = "rgba(ffdad9ff)"
+on_primary_container = "rgba(ffdbcbff)"
 
-on_primary_fixed = "rgba(3b080dff)"
+on_primary_fixed = "rgba(341100ff)"
 
-on_primary_fixed_variant = "rgba(733335ff)"
+on_primary_fixed_variant = "rgba(703716ff)"
 
-on_secondary = "rgba(442929ff)"
+on_secondary = "rgba(432a1eff)"
 
-on_secondary_container = "rgba(ffdad9ff)"
+on_secondary_container = "rgba(ffdbcbff)"
 
-on_secondary_fixed = "rgba(2c1515ff)"
+on_secondary_fixed = "rgba(2c160bff)"
 
-on_secondary_fixed_variant = "rgba(5d3f3fff)"
+on_secondary_fixed_variant = "rgba(5c4033ff)"
 
-on_surface = "rgba(f0dedeff)"
+on_surface = "rgba(f0dfd8ff)"
 
-on_surface_variant = "rgba(d7c1c1ff)"
+on_surface_variant = "rgba(d7c2b9ff)"
 
-on_tertiary = "rgba(422c05ff)"
+on_tertiary = "rgba(353107ff)"
 
-on_tertiary_container = "rgba(ffddaeff)"
+on_tertiary_container = "rgba(ece4aaff)"
 
-on_tertiary_fixed = "rgba(281800ff)"
+on_tertiary_fixed = "rgba(1f1c00ff)"
 
-on_tertiary_fixed_variant = "rgba(5b421aff)"
+on_tertiary_fixed_variant = "rgba(4c481cff)"
 
-outline = "rgba(a08c8cff)"
+outline = "rgba(a08d85ff)"
 
-outline_variant = "rgba(524343ff)"
+outline_variant = "rgba(52443dff)"
 
-primary = "rgba(ffb3b3ff)"
+primary = "rgba(ffb691ff)"
 
-primary_container = "rgba(733335ff)"
+primary_container = "rgba(703716ff)"
 
-primary_fixed = "rgba(ffdad9ff)"
+primary_fixed = "rgba(ffdbcbff)"
 
-primary_fixed_dim = "rgba(ffb3b3ff)"
+primary_fixed_dim = "rgba(ffb691ff)"
 
 scrim = "rgba(000000ff)"
 
-secondary = "rgba(e6bdbcff)"
+secondary = "rgba(e6beacff)"
 
-secondary_container = "rgba(5d3f3fff)"
+secondary_container = "rgba(5c4033ff)"
 
-secondary_fixed = "rgba(ffdad9ff)"
+secondary_fixed = "rgba(ffdbcbff)"
 
-secondary_fixed_dim = "rgba(e6bdbcff)"
+secondary_fixed_dim = "rgba(e6beacff)"
 
 shadow = "rgba(000000ff)"
 
-source_color = "rgba(b21931ff)"
+source_color = "rgba(de6516ff)"
 
-surface = "rgba(1a1111ff)"
+surface = "rgba(1a120eff)"
 
-surface_bright = "rgba(423736ff)"
+surface_bright = "rgba(423732ff)"
 
-surface_container = "rgba(271d1dff)"
+surface_container = "rgba(271e19ff)"
 
-surface_container_high = "rgba(322827ff)"
+surface_container_high = "rgba(322823ff)"
 
-surface_container_highest = "rgba(3d3232ff)"
+surface_container_highest = "rgba(3d332eff)"
 
-surface_container_low = "rgba(221919ff)"
+surface_container_low = "rgba(221a16ff)"
 
-surface_container_lowest = "rgba(140c0cff)"
+surface_container_lowest = "rgba(140c09ff)"
 
-surface_dim = "rgba(1a1111ff)"
+surface_dim = "rgba(1a120eff)"
 
-surface_tint = "rgba(ffb3b3ff)"
+surface_tint = "rgba(ffb691ff)"
 
-surface_variant = "rgba(524343ff)"
+surface_variant = "rgba(52443dff)"
 
-tertiary = "rgba(e5c18dff)"
+tertiary = "rgba(cfc890ff)"
 
-tertiary_container = "rgba(5b421aff)"
+tertiary_container = "rgba(4c481cff)"
 
-tertiary_fixed = "rgba(ffddaeff)"
+tertiary_fixed = "rgba(ece4aaff)"
 
-tertiary_fixed_dim = "rgba(e5c18dff)"
+tertiary_fixed_dim = "rgba(cfc890ff)"
 
 

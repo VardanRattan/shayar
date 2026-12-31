@@ -98,6 +98,9 @@ PanelSurface {
         // Compact per-core utilization spark bars (shown only when supplied).
         Row {
             Layout.fillWidth: true
+            Layout.preferredHeight: 22
+            Layout.topMargin: 2
+            Layout.bottomMargin: 2
             visible: root.coreUsages.length > 0
             spacing: 2
             height: 22

@@ -9,6 +9,10 @@ mkdir -p "$STATE_DIR"
 PROFILE_FILE="$STATE_DIR/power_profile"
 
 notify() {
+    # Skip legacy notify-send when Shayar shell is running (BatteryMonitor emits the native toast).
+    if pgrep -x qs >/dev/null 2>&1; then
+        return 0
+    fi
     local summary="$1"
     local message="$2"
     local icon="${3:-battery}"

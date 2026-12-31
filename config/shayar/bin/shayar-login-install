@@ -12,11 +12,10 @@ source_dir="$(dirname "$(realpath "$0")")/../sddm"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/shayar/login"
 mkdir -p "$cache"
 cp "$source_dir/Main.qml" "$cache/Main.qml"
+cp "$(dirname "$source_dir")/assets/shayar.svg" "$cache/logo.svg"
 avatar_src=""
 if [[ -f "$HOME/.face" ]]; then
     avatar_src="$HOME/.face"
-elif [[ -f "$source_dir/avatar.jpg" ]]; then
-    avatar_src="$source_dir/avatar.jpg"
 else
     avatar_src="$(dirname "$source_dir")/assets/shayar.svg"
 fi
@@ -57,7 +56,7 @@ if [[ ${1:-} == --preview ]]; then
     exec sddm-greeter-qt6 --test-mode --theme "$cache"
 fi
 sudo install -d /usr/share/sddm/themes/shayar-next /etc/sddm.conf.d
-sudo install -m644 "$cache/"{Main.qml,theme.conf,metadata.desktop,avatar.svg,avatar.png,wallpaper.png,picture.png} /usr/share/sddm/themes/shayar-next/
+sudo install -m644 "$cache/"{Main.qml,theme.conf,metadata.desktop,logo.svg,avatar.svg,avatar.png,wallpaper.png,picture.png} /usr/share/sddm/themes/shayar-next/
 printf '[Theme]\nCurrent=shayar-next\n' > "$cache/zz-shayar.conf"
 sudo install -m644 "$cache/zz-shayar.conf" /etc/sddm.conf.d/zz-shayar.conf
 printf 'Shayar login installed for the next login.\n'

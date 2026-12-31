@@ -85,13 +85,14 @@ Item {
 
                 Image {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: Math.min(80, Math.max(48, Math.round(clipRect.height * 0.58)))
+                    Layout.preferredWidth: Math.min(64, Math.max(40, Math.round(clipRect.height * 0.48)))
                     Layout.preferredHeight: Layout.preferredWidth
                     asynchronous: true
-                    source: Paths.absolutePath(Config.paths.noNotifsPic)
+                    source: "file://" + Quickshell.shellPath("assets/logo.svg")
                     fillMode: Image.PreserveAspectFit
                     sourceSize.width: Math.round(Layout.preferredWidth * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1))
                     sourceSize.height: Math.round(Layout.preferredWidth * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1))
+                    opacity: 0.72
 
                     layer.enabled: true
                     layer.effect: Colouriser {

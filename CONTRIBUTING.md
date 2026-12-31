@@ -1,38 +1,45 @@
 # Contributing to Shayar
 
-Thank you for your interest in contributing to Shayar! To maintain the high architectural standards of this configuration suite, please follow these guidelines when adding features or fixing bugs.
-
-## 📐 Architecture & Conventions
-
-1. **Single Source of Truth for Visuals:**
-   * All visual tokens (colors, margins, borders, radii, fonts, opacities) live in `config/shayar/themes/design-tokens.json`.
-   * **Never hardcode visual values** in Hyprland configs, Caelestia Shell styles, Kitty, or SDDM themes.
-   * If you edit `design-tokens.json`, regenerate the token files by running:
-     ```bash
-     shayar-design-tokens generate --with-colors
-     ```
-
-2. **Shell Script Hygiene:**
-   * All new shell scripts must live in `config/shayar/bin/` or `config/shayar/scripts/`.
-   * Scripts should start with `set -euo pipefail` for safety.
-   * Quote all shell variable expansions (e.g., `"$VARIABLE"`) to prevent word splitting.
-   * Avoid using `eval` to execute commands; use isolated subshells like `bash -c "$cmd"` instead.
-   * Standardize temporary directories using `${XDG_RUNTIME_DIR:-/tmp}` instead of raw `/tmp/` paths.
-   * Use structured `case` statements instead of sequential `if` blocks for control flows.
-
-3. **Hyprland Modular Config:**
-   * Hyprland configurations are modular Lua files under `config/hypr/conf/` and are loaded sequentially in `hyprland.lua`.
-   * Do not write massive overrides in `hyprland.lua` directly. Add features to the relevant sub-modules.
-   * Wrap any custom config inclusions in a protective `pcall()` block to prevent crashing the window manager on startup.
-
----
-
-## 🧪 Testing Your Changes
-
-Before submitting your changes, run the local smoke test suite to verify syntax, JSON validity, and token generator integrity:
+Branch from `dev` and target `dev` with your pull request. Describe the change, how you tested it and any limitations. Include a screenshot for visual changes. Keep machine-specific settings, logs and backups out of commits.
 
 ```bash
+git switch -c fix/my-change origin/dev
 bash scripts/test.sh
 ```
 
-Ensure all tests pass. This suite will run automatically in the GitHub Actions CI on every Pull Request.
+The [project map](MAP.md) points to the implementation. For a shell change, follow the [standalone test guide](shell/README.md#standalone-validation). A private test session lets you exercise drawer, lock and rollback behavior without touching your desktop.
+
+## Design tokens
+
+Edit `config/shayar/themes/design-tokens.json`. Use existing tokens for visual values. The following commands regenerate the tracked files from the checkout, including the Hyprland copy. Run them in a separate checkout if your desktop uses the same directory.
+
+```bash
+export XDG_CONFIG_HOME="$PWD/config"
+export TOKENS_FILE="$PWD/config/shayar/themes/design-tokens.json"
+export OUT_DIR="$PWD/config/shayar/themes"
+config/shayar/scripts/shayar-design-tokens generate
+config/shayar/scripts/shayar-design-tokens verify
+```
+
+Commit the source and generated changes together. The `--with-colors` option invokes Matugen using the current wallpaper or palette. Leave it out for a reproducible contribution.
+
+To check token drift before committing, optionally link `scripts/pre-commit.sh` to `.git/hooks/pre-commit` if that path is unused.
+
+## Tests
+
+The smoke suite needs Bash, Python 3 and jq. Git and bsdtar enable the packaging fixture. Install Lua, ShellCheck and Qt 6 qmlformat for syntax checks. Matugen and cliphist enable the wallpaper and clipboard tests. CI runs the same suite on Arch and reports optional skips.
+
+Use `python3 shell/tests/recorder.py` for recording changes. It uses a fake recorder and the real `gsr-cli`. Report any real hardware tests separately.
+
+For native changes, rebuild the staged shell. Check formatting on the QML files you touched with `"$(qmake6 -query QT_INSTALL_BINS)/qmlformat" path/to/file.qml | diff -u path/to/file.qml -`. For QML changes, test the affected drawer and its close/reopen behavior. Preserve existing IPC names and verify both shell modes when changing the bridge.
+
+For service changes, `shell/tests/services.py` exercises delayed work, credential preservation, wallpaper retry and settings routing using fake command results. `shell/tests/login_theme.py` checks palette generation and preview preparation without sudo. Both run through the smoke suite.
+
+## Pull requests
+
+- Keep behavior changes focused. Include a regression check when practical.
+- Use quoted shell variables and clear error handling. Put desktop entry points in `config/shayar/bin/` and tests next to the code they exercise.
+- Keep new Hyprland behavior in the relevant Lua module. Check local overrides before changing the loader.
+- Check `git diff --check` and review the files you’re about to commit. Never include raw traces that expose private paths, credentials or clipboard contents.
+
+Maintainers prepare releases from a clean `dev` checkout with `scripts/release.sh`. It switches branches, creates a release commit on `master` and tags it locally.

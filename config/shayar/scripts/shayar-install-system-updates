@@ -51,20 +51,12 @@ fi
 # Arch
 if _checkCommandExists "pacman"; then
 
-    yay_installed="false"
-    paru_installed="false"
-    if _checkCommandExists "yay"; then
-        yay_installed="true"
-    fi
-    if _checkCommandExists "paru"; then
-        paru_installed="true"
-    fi
-    if [[ $yay_installed == "true" ]] && [[ $paru_installed == "false" ]]; then
-        yay -Syu --noconfirm
-    elif [[ $yay_installed == "false" ]] && [[ $paru_installed == "true" ]]; then
-        paru -Syu --noconfirm
+    if _checkCommandExists yay; then
+        yay -Syu
+    elif _checkCommandExists paru; then
+        paru -Syu
     else
-        yay -Syu --noconfirm
+        sudo pacman -Syu
     fi
 
 # Fedora
@@ -83,11 +75,6 @@ if command -v flatpak >/dev/null 2>&1; then
     flatpak update
     echo
 fi
-
-# Reload status bar if running
-pkill -RTMIN+1 waybar 2>/dev/null || true
-
-
 
 # Finishing
 echo ":: Update complete! Press [ENTER] to close."

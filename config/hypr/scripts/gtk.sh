@@ -38,6 +38,12 @@ done < "$config"
 source "$HOME/.config/shayar/settings/shayar.conf" 2>/dev/null || true
 terminal="${TERMINAL:-kitty}"
 
+# Match GTK's user and system theme search paths.
+if [[ ! -d "/usr/share/themes/$gtk_theme" && ! -d "$HOME/.themes/$gtk_theme" &&
+      ! -d "${XDG_DATA_HOME:-$HOME/.local/share}/themes/$gtk_theme" ]]; then
+    gtk_theme="Adwaita-dark"
+fi
+
 if [[ "$prefer_dark_theme" == "0" || "$prefer_dark_theme" == "false" ]]; then
     prefer_dark_theme_value="prefer-light"
 else
@@ -61,3 +67,8 @@ set_gsetting icon-theme "$icon_theme"
 set_gsetting cursor-theme "$cursor_theme"
 set_gsetting font-name "$font_name"
 set_gsetting color-scheme "$prefer_dark_theme_value"
+
+# Reload xsettingsd if running
+if pgrep -x xsettingsd >/dev/null 2>&1; then
+    killall -HUP xsettingsd 2>/dev/null || true
+fi

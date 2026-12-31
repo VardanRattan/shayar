@@ -43,3 +43,7 @@ output_path = '~/.config/shayar/colors/onprimary'
 input_path = '~/.config/matugen/templates/caelestia-scheme.json'
 output_path = '~/.local/state/caelestia/scheme.json'
 
+[templates.fuzzel]
+input_path = '~/.config/matugen/templates/fuzzel.ini'
+output_path = '~/.config/fuzzel/fuzzel.ini'
+

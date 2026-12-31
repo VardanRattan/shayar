@@ -7,20 +7,18 @@ set -euo pipefail
 # into ~/.config/overrides/ so you can edit them without touching the repo
 # (no merge conflicts on `git pull`).
 #
-# Usage: shayar-init-overrides
+# Usage: ~/.config/shayar/scripts/shayar-init-overrides
 
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 OV="$CONFIG_HOME/overrides"
 
-# Files that support layered overrides (code-level: Lua variant subfiles +
-# the waybar theme config). Fixed-path tools (swaync config.json, kitty
-# custom.conf) are documented as out-of-scope in overrides.md.
+# Lua variant files that support layered overrides.
 FILES=(
     hypr/conf/keybindings/default.lua
     hypr/conf/windows/default.lua
     hypr/conf/layouts/default.lua
-    hypr/conf/monitors/default.lua
+    hypr/conf/windowrules/default.lua
     hypr/conf/decorations/default.lua
     hypr/conf/animations/default.lua
     hypr/conf/workspaces/default.lua

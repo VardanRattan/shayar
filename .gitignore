@@ -1,9 +1,13 @@
-.local/
+/.local/
+/.codex/
+/contri/
 config/shayar/extensions/enabled/
 config/shayar/extensions/user/
 config/shayar/.welcomed
 /overrides/
 !config/caelestia/overrides/
+config/hypr/custom.lua
+config/kitty/custom.conf
 config/gtk-3.0/colors.css
 config/gtk-4.0/colors.css
 *.log
@@ -12,3 +16,9 @@ __pycache__/
 *.pyc
 clients.txt
 test-kitty.sh
+
+# Local builds and Arch packaging output
+/shell/build*/
+/aur/**/pkg/
+/aur/**/src/
+*.pkg.tar.*

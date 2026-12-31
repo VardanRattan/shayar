@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The offline selector owns the choice. Keep the packaged session independent
+# of the staged backend so rollback also restores its command handling.
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+record="$config/shayar-backup/active/links/.config/quickshell/caelestia"
+selected=
+if [[ -L $record ]]; then selected=$(readlink "$record"); fi
+staged() { [[ $selected == */etc/xdg/quickshell/@(caelestia|shayar) ]]; }
+if [[ ${1:-} == --shayar-active ]]; then
+    staged
+    exit
+fi
+
+if [[ "${1:-}" == "wallpaper" ]]; then
+    shift
+    case "${1:-}" in
+        -f|--file)
+            exec "$config/shayar/bin/shayar-wallpaper" "${2:?missing wallpaper path}"
+            ;;
+        -r|--random)
+            exec "$config/shayar/bin/shayar-wallpaper" --random
+            ;;
+        -p|--preview)
+            if staged; then
+                exec "$config/shayar/bin/shayar-scheme" preview "${@:2}"
+            fi
+            if [ -x /usr/bin/caelestia ]; then
+                exec /usr/bin/caelestia wallpaper "$@"
+            else
+                cat "${HOME}/.local/state/caelestia/scheme.json" 2>/dev/null || true
+            fi
+            ;;
+        *)
+            [[ $# -gt 0 ]] || { echo "Missing wallpaper path or option" >&2; exit 2; }
+            exec "$config/shayar/bin/shayar-wallpaper" "$@"
+            ;;
+    esac
+fi
+
+# Keep the existing IPC name so keybindings and lock requests reach the same instance.
+check_stage() {
+    local stage=$1 module name=shayar uri=Shayar
+    if [[ ! -d $stage/etc/xdg/quickshell/shayar ]]; then
+        name=caelestia
+        uri=Caelestia
+    fi
+    local qml="$stage/usr/lib/qt6/qml/$uri"
+    [[ -f $stage/etc/xdg/quickshell/$name/shell.qml &&
+       -x $stage/usr/lib/$name/version && -f $qml/lib${name}-coreplugin.so &&
+       -f $qml/lib/lib${name}-core.so && -f $qml/qmldir ]] || return 1
+    for module in Blobs Components Config I18n Images Models Multimedia Services Settings Shaders State; do
+        [[ -f $qml/$module/qmldir && -f $qml/$module/lib${name}-${module,,}plugin.so &&
+           -f $qml/lib/lib${name}-${module,,}.so ]] || return 1
+    done
+}
+
+if [[ ${1:-} == --check-shayar-stage ]]; then
+    check_stage "${2:?missing stage}" || { echo "Incomplete Shayar stage: $2" >&2; exit 1; }
+    exit 0
+fi
+
+if staged; then
+    case "${1:-}" in
+        scheme) exec "$config/shayar/bin/shayar-scheme" "${@:2}" ;;
+        clipboard) exec "$config/shayar/scripts/shayar-cliphist" "${@:2}" ;;
+        shell)
+            stage=${selected%/etc/xdg/quickshell/*}
+            if [[ $(readlink "$config/quickshell/caelestia") != "$selected" ]] || ! check_stage "$stage"; then
+                echo "Staged shell unavailable. Restore it or use scripts/link.sh --shell-overlay from a TTY." >&2
+                exit 1
+            fi
+            export QML_IMPORT_PATH="$stage/usr/lib/qt6/qml"
+            if [[ $selected == */shayar ]]; then
+                export SHAYAR_LIB_DIR="$stage/usr/lib/shayar"
+                export SHAYAR_PROFILE=caelestia
+            else
+                export CAELESTIA_LIB_DIR="$stage/usr/lib/caelestia"
+            fi
+            # The fork's launcher actions must always resolve the local bridge.
+            if [[ ! $(command -v shayar || true) -ef $config/shayar/bin/shayar ]]; then
+                export PATH="$config/shayar/bin:$PATH"
+            fi
+            if [[ $# == 1 || ( $# == 2 && $2 == -d ) ]]; then
+                exec qs -c caelestia -n "${@:2}"
+            elif [[ $# == 3 && $2 == nexus && $3 == open ]]; then
+                exec qs -c caelestia ipc call nexus open
+            fi
+            ;;
+    esac
+    echo "Unsupported Shayar shell command: ${1:-}" >&2
+    exit 2
+fi
+
+# Fallback to upstream caelestia binary for shell, scheme, lock, etc.
+if [ -x /usr/bin/caelestia ]; then
+    if [[ "${1:-}" == "shell" ]]; then
+        if ! quickshell --version >/dev/null 2>&1; then
+            msg="Quickshell runtime is broken (likely Qt ABI mismatch after upgrade).\nRun: yay -S --rebuild quickshell-git"
+            echo -e "\033[1;31m[ERROR] ${msg}\033[0m" >&2
+            if command -v notify-send >/dev/null 2>&1; then
+                notify-send -u critical -a "Shayar" "Shell failed to start" "Quickshell is broken after a Qt update.\nRun: yay -S --rebuild quickshell-git"
+            fi
+            exit 1
+        fi
+    fi
+    exec /usr/bin/caelestia "$@"
+else
+    echo "No Shayar stage selected and the packaged fallback is unavailable." >&2
+    exit 1
+fi

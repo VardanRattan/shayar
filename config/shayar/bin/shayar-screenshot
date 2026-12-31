@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ${1:-} == --ask ]]; then
+    if qs -c caelestia ipc call picker open 2>/dev/null; then
+        exit 0
+    fi
+    geometry=$(slurp) || exit 0
+    grim -g "$geometry" - | swappy -f -
+    exit
+fi
+
 # ------------------------------------------
 # CLI Screenshot Tool
 # ------------------------------------------
@@ -37,12 +46,45 @@ case $extension in
 esac
 
 # Create Screenshot folder
-mkdir -p "$SAVE_DIR"
+mkdir -p "$screenshot_folder"
+if [[ ${1:-} == --save-png ]]; then
+    if [[ $# -ne 2 || ! -s ${2:-} ]]; then
+        printf 'Usage: %s --save-png IMAGE.png\n' "$0" >&2
+        exit 2
+    fi
+    destination="$screenshot_folder/${filename%.*}.png"
+    if [[ $filename == *'$('* || -e $destination ]]; then
+        destination="$screenshot_folder/screenshot_$(date +%d%m%Y_%H%M%S_%N).png"
+    fi
+    reserved=false
+    for attempt in {1..100}; do
+        if (set -o noclobber; : > "$destination") 2>/dev/null; then
+            reserved=true
+            break
+        fi
+        destination="$screenshot_folder/screenshot_$(date +%d%m%Y_%H%M%S_%N).png"
+    done
+    if [[ $reserved != true ]]; then
+        printf 'Could not reserve a screenshot filename in %s\n' "$screenshot_folder" >&2
+        exit 1
+    fi
+    if ! cat -- "$2" > "$destination"; then
+        rm -f -- "$destination"
+        printf 'Could not save screenshot to %s\n' "$destination" >&2
+        exit 1
+    fi
+    notify-send -a Shayar "Screenshot saved" "$destination" || true
+    exit 0
+fi
 
 # Handle the screenshot
 take_screenshot() {
     local mode=$1
     local delay=$2
+    if [[ ! $delay =~ ^[0-9]+$ ]]; then
+        printf 'Delay must be a non-negative integer\n' >&2
+        return 2
+    fi
     # Apply delay
     if [ "$delay" -gt 0 ]; then
         echo "⏱️ Waiting $delay seconds..."
@@ -53,32 +95,54 @@ take_screenshot() {
 
     case $mode in
         "fullscreen")
-            grim -t "$image_format" "$path"
+            if ! grim -t "$image_format" "$path"; then
+                printf 'Fullscreen capture failed\n' >&2
+                return 1
+            fi
             ;;
         "area")
             # slurp allows UI selection
-            GEOM=$(slurp)
-            [ -z "$GEOM" ] && exit 0 # Handle ESC/Cancel
-            grim -g "$GEOM" -t "$image_format" "$path"
+            if ! GEOM=$(slurp); then
+                return 0 # Selection cancelled
+            fi
+            [ -z "$GEOM" ] && return 0
+            if ! grim -g "$GEOM" -t "$image_format" "$path"; then
+                printf 'Area capture failed\n' >&2
+                return 1
+            fi
             ;;
         "window")
             # Hyprland specific geometry
-            GEOM=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')
-            grim -g "$GEOM" -t "$image_format" "$path"
+            if ! GEOM=$(hyprctl activewindow -j | jq -er '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); then
+                printf 'Could not determine active window geometry\n' >&2
+                return 1
+            fi
+            if ! grim -g "$GEOM" -t "$image_format" "$path"; then
+                printf 'Window capture failed\n' >&2
+                return 1
+            fi
+            ;;
+        *)
+            printf 'Unknown screenshot mode: %s\n' "$mode" >&2
+            return 2
             ;;
     esac
 
     # Finalize and Notify
-    if [ -f "$path" ]; then
-        wl-copy < "$path"
+    if [ -s "$path" ]; then
         echo "---------------------------------------"
-        echo "✅ Success!"
         echo "📂 Saved: $path"
-        echo "📋 Copied to clipboard."
+        if wl-copy < "$path"; then
+            echo "✅ Screenshot saved and copied to clipboard."
+        else
+            echo "⚠️ Screenshot saved, but clipboard copy failed." >&2
+            return 1
+        fi
         echo "---------------------------------------"
         sleep 1
     else
         echo "❌ Error: Screenshot failed."
+        return 1
     fi
 }
 

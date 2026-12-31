@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pipe the JSON stream directly through jq and awk, straight into rofi
+# Pipe the JSON stream directly through jq and awk, straight into fuzzel
 hyprctl binds -j | jq -c '.[] | select(.description != "")' | awk '
 BEGIN {
     # Define modifier bits based on libxkbcommon

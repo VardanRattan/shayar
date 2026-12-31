@@ -17,11 +17,11 @@ config_path() {
 }
 
 ensure_qs() {
-    if pgrep -f 'caelestia shell' >/dev/null 2>&1; then
+    if pgrep -x qs >/dev/null 2>&1; then
         return 0
     fi
-    if command -v caelestia >/dev/null 2>&1; then
-        caelestia shell -d &
+    if command -v shayar >/dev/null 2>&1; then
+        shayar shell -d &
     fi
 }
 

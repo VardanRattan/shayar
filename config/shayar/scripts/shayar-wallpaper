@@ -17,7 +17,6 @@ source "$HOME/.config/shayar/settings/shayar.conf" 2>/dev/null || true
 DEFAULT_WALLPAPER="${WALLPAPER_FOLDER:-$HOME/.config/shayar/wallpapers}/default.png"
 BLURRED_WALLPAPER="$CACHE_FOLDER/blurred_wallpaper.png"
 SQUARE_WALLPAPER="$CACHE_FOLDER/square_wallpaper.png"
-RASI_FILE="$CACHE_FOLDER/current_wallpaper.rasi"
 [ -f "$HOME/.config/shayar/library.sh" ] && source "$HOME/.config/shayar/library.sh" || true
 
 # ============================================================
@@ -62,7 +61,7 @@ send_notification() {
 wait_for_awww() {
     local max=300 count=0
     until awww query >/dev/null 2>&1; do
-        (( count++ ))
+        (( ++count ))
         if (( count >= max )); then
             error "awww-daemon did not start within 30s"
             exit 1
@@ -82,8 +81,28 @@ set_wallpaper() {
         && awww_crop_gravity_args=(--resize crop --crop-gravity "$AWWW_CROP_GRAVITY")
     info "Setting wallpaper: $IMAGE_PATH${MONITOR_OUTPUT:+ on monitor $MONITOR_OUTPUT}"
     local max=30 count=0
-    until awww img "$IMAGE_PATH" ${MONITOR_OUTPUT:+-o $MONITOR_OUTPUT} "${awww_crop_gravity_args[@]}" --transition-type "${WALLPAPER_TRANSITION:-simple}" 2>/dev/null; do
-        (( count++ ))
+    local transition_args=()
+    if [[ "${PREVIEW_LIVE:-false}" == "true" ]]; then
+        transition_args=(
+            --transition-type wave
+            --transition-duration 0.45
+            --transition-fps 60
+            --transition-wave 28,14
+            --transition-angle 25
+            --transition-bezier .22,1,.36,1
+        )
+    else
+        transition_args=(
+            --transition-type "${WALLPAPER_TRANSITION:-wave}"
+            --transition-duration "${WALLPAPER_TRANSITION_DURATION:-0.65}"
+            --transition-fps "${WALLPAPER_TRANSITION_FPS:-60}"
+            --transition-angle "${WALLPAPER_TRANSITION_ANGLE:-25}"
+            --transition-wave 28,14
+            --transition-bezier .22,1,.36,1
+        )
+    fi
+    until awww img "$IMAGE_PATH" ${MONITOR_OUTPUT:+-o $MONITOR_OUTPUT} "${awww_crop_gravity_args[@]}" "${transition_args[@]}" 2>/dev/null; do
+        (( ++count ))
         if (( count >= max )); then
             error "Failed to set wallpaper after ${max}s (no valid outputs)"
             return 1
@@ -93,6 +112,10 @@ set_wallpaper() {
 }
 
 run_matugen() {
+    if "$HOME/.config/shayar/bin/shayar" --shayar-active; then
+        "$HOME/.config/shayar/bin/shayar-scheme" refresh || warn "Shayar palette refresh failed"
+        return 0
+    fi
     local bin="matugen"
     [ -f "$HOME/.cargo/bin/matugen" ] && bin="$HOME/.cargo/bin/matugen"
     [ -f "$HOME/.local/bin/matugen" ] && bin="$HOME/.local/bin/matugen"
@@ -109,8 +132,8 @@ run_matugen() {
 }
 
 reload_quickshell() {
-    # Caelestia shell watches scheme.json and path.txt automatically via FileView
-    info "Caelestia state updated"
+    # Shayar watches scheme.json and path.txt automatically via FileView
+    info "Shell state updated"
 }
 
 
@@ -124,9 +147,9 @@ reload_sddm() {
 
 generate_image_variants() {
     local blur="${BLUR:-50x30}"
-    local generated=false
 
     # Single-pass in-RAM decode using Python/PIL if available (fastest, ~1.2s vs ~3.5s)
+    local generated=false
     if command -v python3 >/dev/null 2>&1 && python3 -c "import PIL" >/dev/null 2>&1; then
         if python3 -c "
 import sys
@@ -174,16 +197,11 @@ except Exception:
 
             magick "$IMAGE_PATH" -gravity Center -extent 1:1 -scale 500x500 "$SQUARE_WALLPAPER"
             info "Square wallpaper created"
-            generated=true
         else
             warn "Neither Python/PIL nor ImageMagick available, skipping image variants"
         fi
     fi
 
-    if [ "$generated" = true ]; then
-        echo "* { current-image: url(\"$BLURRED_WALLPAPER\", height); }" > "$RASI_FILE"
-        info "Rasi file updated"
-    fi
     reload_sddm
 }
 
@@ -196,12 +214,16 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --skip|--skip-wallpaper)
             SKIP_WALLPAPER=true; shift ;;
+        --instant)
+            WALLPAPER_TRANSITION=none; INSTANT=true; shift ;;
+        --preview-live)
+            INSTANT=true; PREVIEW_LIVE=true; shift ;;
         --skip-theming)
             SKIP_THEMING=true; shift ;;
         --effect)
             EFFECT="$2"; shift 2 ;;
         --random)
-            if [[ -n "$2" && "$2" != -* ]]; then
+            if [[ -n "${2:-}" && "$2" != -* ]]; then
                 RANDOM_FOLDER="$2"; shift 2
             else
                 RAW_FOLDER="${WALLPAPER_FOLDER:-$HOME/.config/shayar/wallpapers}"
@@ -213,7 +235,7 @@ while [[ $# -gt 0 ]]; do
                 error "Directory does not exist -> $RANDOM_FOLDER"; exit 1
             fi
             IMAGE_PATH=$(find "$RANDOM_FOLDER" -maxdepth 1 -type f \
-                \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) -print0 | shuf -z -n 1 | tr -d '\0')
+                \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) -print0 | shuf -z -n 1 | tr -d '\0')
             [[ -z "$IMAGE_PATH" ]] && { error "No valid images found in -> $RANDOM_FOLDER"; exit 1; }
             info "Random wallpaper selected: $IMAGE_PATH" ;;
         --notifications)
@@ -255,18 +277,22 @@ else
     error "Image file does not exist -> $IMAGE_PATH"; exit 1
 fi
 
+if [[ $SKIP_WALLPAPER != true ]]; then wait_for_awww; fi
+set_wallpaper
 mkdir -p "$CACHE_FOLDER"
 echo "$IMAGE_PATH" > "$CACHE_FILE"
-mkdir -p "${HOME}/.local/state/caelestia/wallpaper"
-echo "$IMAGE_PATH" > "${HOME}/.local/state/caelestia/wallpaper/path.txt"
+mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper"
+echo "$IMAGE_PATH" > "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt"
 info "Cache updated: $IMAGE_PATH"
 
 
 # ============================================================
 # Main
 # ============================================================
-wait_for_awww
-set_wallpaper
+if [[ ${PREVIEW_LIVE:-false} == true ]]; then
+    info "Live preview applied: $IMAGE_PATH"
+    exit 0
+fi
 run_extensions "wallpaper-change"
 if [ "$SKIP_THEMING" = true ]; then
     info "Updating theming skipped"
@@ -277,5 +303,7 @@ else
     run_extensions "post-reload"
     generate_image_variants &
 fi
-send_notification "Wallpaper Updated" "$(basename "$IMAGE_PATH")${MONITOR_OUTPUT:+ on output $MONITOR_OUTPUT}"
+if [[ ${INSTANT:-false} != true ]]; then
+    send_notification "Wallpaper Updated" "$(basename "$IMAGE_PATH")${MONITOR_OUTPUT:+ on output $MONITOR_OUTPUT}"
+fi
 info "Done"

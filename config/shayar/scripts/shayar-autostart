@@ -59,13 +59,13 @@ else
     CURRENT_WP="${fallback_wallpaper:-$DEFAULT_WALLPAPER}"
 fi
 
-# Ensure cache and Caelestia wallpaper path are always valid absolute paths
+# Ensure cache and shell wallpaper path are always valid absolute paths
 echo "$CURRENT_WP" > "$CACHE_FILE"
-CAELESTIA_WALL_DIR="${HOME}/.local/state/caelestia/wallpaper"
-mkdir -p "$CAELESTIA_WALL_DIR"
-echo "$CURRENT_WP" > "$CAELESTIA_WALL_DIR/path.txt"
+SHELL_WALL_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper"
+mkdir -p "$SHELL_WALL_DIR"
+echo "$CURRENT_WP" > "$SHELL_WALL_DIR/path.txt"
 
-SCHEME_FILE="${HOME}/.local/state/caelestia/scheme.json"
+SCHEME_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json"
 BLUR_FILE="${CACHE_FOLDER}/blurred_wallpaper.png"
 
 if [[ -z $(find "$AWWW_CACHE_FOLDER" -mindepth 1 -maxdepth 1 -type f 2>/dev/null | head -n 1) ]]; then

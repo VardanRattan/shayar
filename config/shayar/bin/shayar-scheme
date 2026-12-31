@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Matugen backend for the Shayar shell's scheme and preview commands."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+config = Path.home() / ".config"
+state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "caelestia"
+scheme = state / "scheme.json"
+variants = {v.replace("-", ""): "scheme-" + v for v in (
+    "vibrant", "tonal-spot", "expressive", "fidelity", "content", "fruit-salad",
+    "rainbow", "neutral", "monochrome")}
+names = ("dynamic", "shayar")
+modes = ("light", "dark")
+
+
+def current():
+    try:
+        data = json.loads(scheme.read_text())
+        if not isinstance(data, dict):
+            return {}
+        return data
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def selection(data):
+    # Older Shayar templates tagged wallpaper palettes as "shayar".
+    name = data.get("name") if data.get("flavour") == "seed" else "dynamic"
+    mode = data.get("mode", "dark")
+    variant = data.get("variant", "tonalspot")
+    return dict(name=name if name in names else "dynamic",
+                mode=mode if mode in modes else "dark",
+                variant=variant if variant in tuple(variants) else "tonalspot")
+
+
+def wallpaper():
+    try:
+        path = Path((state / "wallpaper/path.txt").read_text().strip())
+        if path.is_absolute() and path.is_file():
+            return path
+    except FileNotFoundError:
+        pass
+    return config / "shayar/wallpapers/default.png"
+
+
+def render(name, mode, variant, image=None, apply=False):
+    if name == "dynamic":
+        path = image or wallpaper()
+        if not path.is_file():
+            raise ValueError(f"Missing wallpaper: {path}")
+        source = ["image", str(path.resolve()), "--source-color-index", "0"]
+    else:
+        tokens = json.loads((config / "shayar/themes/design-tokens.json").read_text())
+        source = ["color", "hex", tokens["colors"]["primary"]]
+    folder = config / "matugen"
+    template = json.loads((folder / "templates/caelestia-scheme.json").read_text())
+    template.update(name=name, mode=mode, variant=variant,
+                    flavour="wallpaper" if name == "dynamic" else "seed")
+    # Previews load only the shell template. Never run desktop hooks for them.
+    base = "[config]\n"
+    if apply:
+        original = (folder / "config.toml").read_text()
+        base, count = re.subn(r"(?ms)^\[templates\.caelestia\][^\n]*\n.*?(?=^\[|\Z)", "", original)
+        if count != 1:
+            raise ValueError("Expected one Matugen shell template")
+    with tempfile.TemporaryDirectory(dir=state if apply else None) as tmp:
+        root = Path(tmp).resolve()
+        src, dest, settings = root / "template.json", root / "scheme.json", root / "config.toml"
+        src.write_text(json.dumps(template))
+        settings.write_text(base + "\n[templates.caelestia]\ninput_path = " + json.dumps(str(src)) +
+                            "\noutput_path = " + json.dumps(str(dest)) + "\n")
+        subprocess.run(["matugen", *source, "-c", str(settings), "-m", mode, "-t", variants[variant]],
+                       check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=45)
+        result = json.loads(dest.read_text())
+        if not all(re.fullmatch("[a-fA-F0-9]{6}", c) for c in result["colours"].values()):
+            raise ValueError("Invalid shell palette")
+        if apply:
+            dest.replace(scheme)
+        return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    get = commands.add_parser("get")
+    for key in ("name", "flavour", "variant", "mode"):
+        get.add_argument("-" + key[0], "--" + key, action="store_true")
+    commands.add_parser("list")
+    preview = commands.add_parser("preview")
+    preview.add_argument("image", type=Path)
+    preview.add_argument("--no-smart", action="store_true")
+    change = commands.add_parser("set")
+    change.add_argument("-n", "--name", choices=names)
+    change.add_argument("-f", "--flavour", choices=("seed", "wallpaper", ""))
+    change.add_argument("-m", "--mode", choices=modes)
+    change.add_argument("-v", "--variant", choices=variants)
+    change.add_argument("--notify", action="store_true")
+    commands.add_parser("refresh")
+    args = parser.parse_args()
+    data = current()
+    chosen = selection(data)
+    if args.command == "get":
+        chosen["flavour"] = "seed" if chosen["name"] == "shayar" else "wallpaper"
+        fields = [k for k in ("name", "flavour", "variant", "mode") if getattr(args, k)]
+        print("\n".join(chosen[k] for k in fields) if fields else json.dumps(chosen))
+    elif args.command == "list":
+        palettes = {}
+        for name in names:
+            try:
+                item = data if (name == chosen["name"] and data.get("colours")) else render(**(chosen | dict(name=name)))
+                flavour = "seed" if name == "shayar" else "wallpaper"
+                palettes[name] = {flavour: item["colours"]}
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                print(error, file=sys.stderr)
+        print(json.dumps(palettes))
+    elif args.command == "preview":
+        try:
+            result = render(**(chosen | dict(name="dynamic")), image=args.image)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(error, file=sys.stderr)
+            result = data if data.get("colours") else dict(colours={}, mode=chosen["mode"])
+        print(json.dumps(result))
+    else:
+        state.mkdir(parents=True, exist_ok=True)
+        with (state / "shayar-scheme.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            chosen = selection(current())
+            if args.command == "set":
+                for key in chosen:
+                    chosen[key] = getattr(args, key) or chosen[key]
+                if args.flavour and args.flavour != ("seed" if chosen["name"] == "shayar" else "wallpaper"):
+                    parser.error("Flavour does not match scheme")
+            render(**chosen, apply=True)
+        if getattr(args, "notify", False) and shutil.which("notify-send"):
+            subprocess.run(["notify-send", "Shayar", " · ".join(chosen.values())], check=False)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"shayar-scheme: {error}")

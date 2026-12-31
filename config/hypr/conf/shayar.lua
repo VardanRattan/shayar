@@ -155,7 +155,7 @@ hl.config({
   }
 })
 
--- Layer rules for Caelestia
+-- Layer rules for the shell profile
 hl.config({
     layerrule = {
         "animation fade, match:namespace:caelestia-(drawers|background)",

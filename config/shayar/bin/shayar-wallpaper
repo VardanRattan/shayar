@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# --- Configuration ---
-# 1. Image Search Directory (RESOLVE PATH FIRST)
-# Use 'realpath' to ensure the path is fully resolved and absolute
+# With arguments, use the same wallpaper engine as the shell.
+engine="$HOME/.config/shayar/scripts/shayar-wallpaper"
+if (( $# )); then
+    exec "$engine" "$@"
+fi
 
-# Defaults
-SEARCH_PATH="$HOME/Pictures/wallpapers"
+# A staged shell can open its own visual picker. Older shells use fzf below.
+if command -v qs >/dev/null && qs -c caelestia ipc call wallpaper open 2>/dev/null; then
+    exit 0
+fi
 
 # Load Settings
 source "${HOME}/.config/shayar/settings/shayar.conf" 2>/dev/null || true
@@ -14,10 +18,8 @@ SEARCH_PATH="${WALLPAPER_FOLDER:-$HOME/.config/shayar/wallpapers}"
 SEARCH_PATH="${SEARCH_PATH/#\~/$HOME}"
 SEARCH_PATH="${SEARCH_PATH/\$HOME/$HOME}"
 SEARCH_PATH="${SEARCH_PATH/\$\{HOME\}/$HOME}"
-SEARCH_PATH="$(realpath "$SEARCH_PATH")" 
+SEARCH_PATH="$(realpath "$SEARCH_PATH" 2>/dev/null || echo "$SEARCH_PATH")"
 
-# --- 2. Find Images (Recursively) ---
-# Added -maxdepth 5 to allow subfolders, and -type f for files only
 LIST=$(find "$SEARCH_PATH" -maxdepth 5 -type f \( \
     -iname "*.jpg" -o \
     -iname "*.jpeg" -o \
@@ -26,7 +28,7 @@ LIST=$(find "$SEARCH_PATH" -maxdepth 5 -type f \( \
     -iname "*.gif" \
 \) 2>/dev/null)
 
-# --- 3. UI Selection with fzf and Ueberzug Preview ---
+# Select an image with fzf.
 if [ -z "$LIST" ]; then
     # Final check for the directory existence itself
     if [ ! -d "$SEARCH_PATH" ]; then
@@ -39,6 +41,11 @@ if [ -z "$LIST" ]; then
     exit 1
 fi
 
+if ! command -v fzf >/dev/null 2>&1; then
+    echo "❌ Error: fzf not found. Install fzf to select wallpapers."
+    exit 1
+fi
+
 SELECTED=$(echo "$LIST" | fzf \
     --style full \
     --height 70% \
@@ -47,10 +54,9 @@ SELECTED=$(echo "$LIST" | fzf \
     --prompt "🖼️ Select Image: " \
     --header "ENTER to set wallpaper" \
     --preview-window right:50%:wrap
-    )
-# --- 4. Action ---
+    ) || true
 if [ -n "$SELECTED" ]; then
     # Execute shayar-wallpaper script
-    "$HOME/.config/shayar/scripts/shayar-wallpaper" "$SELECTED" >/dev/null 2>&1 &
+    "$engine" "$SELECTED" >/dev/null 2>&1 &
     exit 0
 fi

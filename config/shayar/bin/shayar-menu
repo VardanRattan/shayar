@@ -6,25 +6,25 @@ set -euo pipefail
 ITEM_DIR="$HOME/.config/shayar/extensions/available/menu-items"
 
 # Build list: built-in + extension items
-entries=""
-add_entry() { entries="${entries}$1\n"; }
+entries=()
+add_entry() { entries+=("$1"); }
 
 add_entry "  Settings (Nexus)|qs -c caelestia ipc call nexus open"
-add_entry "  Lock|shayar-power -k"
+add_entry "  Lock|shayar-power --lock"
 add_entry "  Shutdown|shayar-power -p"
 add_entry "  Reboot|shayar-power -r"
-add_entry "  Logout|shayar-power -l"
+add_entry "  Logout|shayar-power --logout"
 add_entry "󰖔  Wallpaper Random|shayar-wallpaper --random"
 
-add_entry "ﮰ  Screenshot|shayar-screenshot"
+add_entry 'ﮰ  Screenshot|"$HOME/.config/shayar/settings/terminal.sh" -e shayar-screenshot'
 add_entry "  Network|shayar-net-toggle"
 add_entry "  Bluetooth|shayar-bt-toggle"
-add_entry "  System Updates|shayar-install-system-updates"
-add_entry "  Status Bar Toggle|shayar-toggle-statusbar"
-add_entry "  Clipboard|shayar-cliphist"
-add_entry "  File Manager|shayar-apps filemanager"
-add_entry "󰀻  System Monitor|shayar-apps systemmonitor"
-add_entry "  Editor|shayar-apps editor"
+add_entry '  System Updates|"$HOME/.config/shayar/settings/terminal.sh" -e "$HOME/.config/shayar/scripts/shayar-install-system-updates"'
+add_entry '  Status Bar Toggle|"$HOME/.config/shayar/scripts/shayar-toggle-statusbar"'
+add_entry '  Clipboard|"$HOME/.config/shayar/scripts/shayar-cliphist"'
+add_entry '  File Manager|"$HOME/.config/shayar/settings/filemanager"'
+add_entry '󰀻  System Monitor|"$HOME/.config/shayar/settings/systemmonitor"'
+add_entry '  Editor|"$HOME/.config/shayar/settings/terminal.sh" -e "${EDITOR:-vi}"'
 
 # Extension menu items
 if [ -d "$ITEM_DIR" ]; then
@@ -36,9 +36,11 @@ if [ -d "$ITEM_DIR" ]; then
     done
 fi
 
-chosen=$(echo -e "$entries" | fuzzel --dmenu -p "Shayar > ")
-
-if [ -n "$chosen" ]; then
-    cmd="${chosen#*|}"
-    bash -c "$cmd"
-fi
+chosen=$(printf '%s\n' "${entries[@]}" | fuzzel --dmenu --prompt="Menu  ›  " --placeholder="Filter actions...") || exit 0
+[[ -n $chosen ]] || exit 0
+for entry in "${entries[@]}"; do
+    if [[ $entry == "$chosen" ]]; then
+        exec bash -c "${entry#*|}"
+    fi
+done
+exit 1

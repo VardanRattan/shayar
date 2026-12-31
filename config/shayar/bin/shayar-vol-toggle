@@ -2,6 +2,5 @@
 set -euo pipefail
 
 if command -v qs >/dev/null 2>&1; then
-    qs -c caelestia ipc call drawers toggle osd 2>/dev/null || caelestia shell -d
+    qs -c caelestia ipc call drawers toggle osd 2>/dev/null || "$HOME/.config/shayar/bin/shayar" shell -d
 fi
-

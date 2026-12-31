@@ -1,18 +1,20 @@
 <p align="center">
-  <img src="config/shayar/assets/shayar.svg" alt="Shayar" width="96">
+  <img src="config/shayar/assets/shayar.svg" alt="Shayar" width="88">
 </p>
 
 # Shayar
 
-Shayar (شاعر, ਸ਼ਾਇਰ) means *poet*. It’s a Hyprland desktop with a Quickshell bar, launcher, dashboard, notifications and lock screen. Pick a wallpaper and Matugen generates a palette for the shell, terminal and window manager.
+Shayar (شاعر, ਸ਼ਾਇਰ) means _poet_. It’s my Arch + Hyprland desktop built around a standalone Quickshell fork of Caelestia 2.6.0, Hyprland’s Lua config, and Matugen.
 
-The [Shayar shell](shell/README.md) is a local fork of Caelestia Shell 2.6.0. It runs without the packaged Caelestia shell or CLI. The desktop has been tested on Arch Linux with Hyprland’s Lua configuration.
+![Desktop](screenshots/desktop.png)
 
-![Shayar desktop with its wallpaper, bar and terminal](screenshots/desktop.png)
+| Dashboard                               | Utilities & Notifications                                 | Session                                  |
+| --------------------------------------- | --------------------------------------------------------- | ---------------------------------------- |
+| ![Dashboard](screenshots/dashboard.png) | ![Utilities and notifications](screenshots/utilities.png) | ![Session menu](screenshots/session.png) |
 
-## Try it on Arch
+## Install on Arch
 
-Clone outside `~/.config`. The checkout stays in place because Shayar links directories into your home.
+Clone outside `~/.config`. Shayar symlinks directly into your home.
 
 ```bash
 git clone https://github.com/VardanRattan/shayar.git ~/shayar
@@ -20,50 +22,57 @@ cd ~/shayar
 bash scripts/test.sh
 ```
 
-Install the runtime and build dependencies listed in the [shell recipe](aur/shayar-shell-git/PKGBUILD) and [dotfiles recipe](aur/PKGBUILD). Skip the local `shayar-shell-git` dependency when building from source. The shell needs `quickshell-git`, `qt6-m3shapes-git`, `libcava` and `ttf-rubik-vf` from outside the official Arch repositories. Review AUR recipes before installing them. Use a Hyprland build with Lua support.
+Install the dependencies in [aur/shayar-shell-git/PKGBUILD](aur/shayar-shell-git/PKGBUILD) and [aur/PKGBUILD](aur/PKGBUILD). From outside the official repos, you’ll need `quickshell-git`, `qt6-m3shapes-git`, `libcava`, and `ttf-rubik-vf`.
 
-Build and verify a private release. The last line is its absolute path.
+Stage a shell release and note the path printed at the end:
 
 ```bash
 bash scripts/install.sh --stage-shell
 ```
 
-Save your work, log out of the graphical session and sign in on a text console as your normal user. Set `stage` to the path printed above. The installer links the **whole** `config/` tree, including application settings, and saves displaced files in `~/.config/shayar-backup/active`.
+Log out to a TTY, then link the config and release (displaced files are backed up to `~/.config/shayar-backup/active`):
 
 ```bash
 cd ~/shayar
-stage=/path/to/the/verified/release
-bash scripts/link.sh --standalone "$stage"
+bash scripts/link.sh --standalone /path/to/release
 ```
 
-Log into Hyprland. Check the shell with `qs -c caelestia ipc call drawers list`. The name `caelestia` keeps existing shortcuts and IPC clients working.
+To install the matching SDDM login theme:
 
-For package installation, switching releases and recovery, see [session selection and rollback](shell/README.md#session-selection-and-rollback). To undo a full installation, log out and run `bash scripts/unlink.sh` from the original checkout on a text console. Keep the checkout and previous release until you’ve tested the new session.
+```bash
+bash config/shayar/bin/shayar-login-install --install
+```
 
-> Running `scripts/install.sh` without arguments invokes the legacy bootstrap. It installs packages, downloads shell plugins, links configs, regenerates colors and writes `~/.zshrc`. Use `--stage-shell` for the standalone build.
+Check the shell after logging in with `qs -c caelestia ipc call drawers list` (`caelestia` is kept as the IPC name so existing binds keep working). For switching releases or rolling back, see [shell/README.md](shell/README.md). To undo the links, run `bash scripts/unlink.sh` from a TTY.
 
-## Everyday use
+> Running `scripts/install.sh` without `--stage-shell` runs the old bootstrap and overwrites `~/.zshrc`.
 
-| Shortcut | Action |
-|---|---|
-| Super | Launcher |
-| Super + Enter | Terminal |
-| Super + Ctrl + D | Dashboard |
-| Super + Ctrl + W | Wallpaper picker |
-| Super + V | Clipboard |
-| Super + Ctrl + L | Session menu |
-| Super + Shift + L | Lock |
-| Super + Ctrl + K | Show keybindings |
-| Super + I | Settings |
-| Alt + Space | Shayar menu |
+## Keybindings
 
-Change app defaults in [shayar.conf](config/shayar/settings/shayar.conf). Run `shayar-wallpaper` to pick an image, `shayar-wallpaper --random` for a random choice, or `shayar-wallpaper ~/Pictures/wallpaper.png` to set a file. Use [local overrides](config/shayar/docs/overrides.md) for personal keybindings.
+| Key                       | Action                    |
+| ------------------------- | ------------------------- |
+| `Super`                   | Launcher                  |
+| `Super + Enter`           | Terminal                  |
+| `Super + Ctrl + D`        | Dashboard                 |
+| `Super + Ctrl + N`        | Utilities & notifications |
+| `Super + Ctrl + W`        | Wallpaper picker          |
+| `Super + V`               | Clipboard                 |
+| `Super + Ctrl + L`        | Power menu                |
+| `Super + Shift + L`       | Lock                      |
+| `Super + I`               | Settings                  |
+| `Super + P`               | Display switcher          |
+| `Super + Ctrl + K`        | Keybindings list          |
+| `Alt + Tab`               | Window switcher           |
+| `Print` / `Super + Print` | Area / full screenshot    |
 
-## Development
+App defaults live in [shayar.conf](config/shayar/settings/shayar.conf). Change wallpapers with `shayar-wallpaper`, `shayar-wallpaper --random`, or `shayar-wallpaper <path>`. Personal overrides are documented in [overrides.md](config/shayar/docs/overrides.md).
 
-- [Project map](MAP.md) for the code paths behind startup, themes and commands.
-- [Contributing](CONTRIBUTING.md) for testing and regenerating tokens.
-- [Shell guide](shell/README.md) for native plugins, compatibility and isolated sessions.
-- [Roadmap](plan.md) for current work and known limitations.
+## Links
 
-Shayar builds on [ML4W Dotfiles](https://github.com/mylinuxforwork/dotfiles) by Stephan Raabe, [Caelestia Shell](https://github.com/caelestia-dots/shell), [Quickshell](https://quickshell.outfoxxed.me/), [Hyprland](https://hyprland.org/) and [Matugen](https://github.com/InioX/matugen). The project uses [GPL-3.0](LICENSE). Bundled components retain their [own licenses](shell/README.md).
+- [CHANGELOG.md](CHANGELOG.md)
+- [MAP.md](MAP.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [shell/README.md](shell/README.md)
+- [plan.md](plan.md)
+
+Based on [ML4W](https://github.com/mylinuxforwork/dotfiles), [Caelestia Shell](https://github.com/caelestia-dots/shell), [Quickshell](https://quickshell.outfoxxed.me/), [Hyprland](https://hyprland.org/), and [Matugen](https://github.com/InioX/matugen). [GPL-3.0](LICENSE).
